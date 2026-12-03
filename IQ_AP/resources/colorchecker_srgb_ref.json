@@ -1,0 +1,34 @@
+{
+  "name": "ColorChecker Classic 24 (D65 sRGB Reference)",
+  "illuminant": "D65",
+  "grid": {
+    "rows": 4,
+    "cols": 6
+  },
+  "patches": [
+    { "patch_id": 1,  "name": "Dark Skin",      "srgb": [115, 82, 68],   "is_neutral": false },
+    { "patch_id": 2,  "name": "Light Skin",     "srgb": [194, 150, 130], "is_neutral": false },
+    { "patch_id": 3,  "name": "Blue Sky",       "srgb": [98, 122, 157],  "is_neutral": false },
+    { "patch_id": 4,  "name": "Foliage",        "srgb": [87, 108, 67],   "is_neutral": false },
+    { "patch_id": 5,  "name": "Blue Flower",    "srgb": [133, 128, 177], "is_neutral": false },
+    { "patch_id": 6,  "name": "Bluish Green",   "srgb": [103, 189, 170], "is_neutral": false },
+    { "patch_id": 7,  "name": "Orange",         "srgb": [214, 126, 44],  "is_neutral": false },
+    { "patch_id": 8,  "name": "Purplish Blue",  "srgb": [80, 91, 166],   "is_neutral": false },
+    { "patch_id": 9,  "name": "Moderate Red",   "srgb": [193, 90, 99],   "is_neutral": false },
+    { "patch_id": 10, "name": "Purple",         "srgb": [94, 60, 108],   "is_neutral": false },
+    { "patch_id": 11, "name": "Yellow Green",   "srgb": [157, 188, 64],  "is_neutral": false },
+    { "patch_id": 12, "name": "Orange Yellow",  "srgb": [224, 163, 46],  "is_neutral": false },
+    { "patch_id": 13, "name": "Blue",           "srgb": [56, 61, 150],   "is_neutral": false },
+    { "patch_id": 14, "name": "Green",          "srgb": [70, 148, 73],   "is_neutral": false },
+    { "patch_id": 15, "name": "Red",            "srgb": [175, 54, 60],   "is_neutral": false },
+    { "patch_id": 16, "name": "Yellow",         "srgb": [231, 199, 31],  "is_neutral": false },
+    { "patch_id": 17, "name": "Magenta",        "srgb": [187, 86, 149],  "is_neutral": false },
+    { "patch_id": 18, "name": "Cyan",           "srgb": [8, 133, 161],   "is_neutral": false },
+    { "patch_id": 19, "name": "White 9.5",      "srgb": [243, 243, 242], "is_neutral": true  },
+    { "patch_id": 20, "name": "Neutral 8",      "srgb": [200, 200, 200], "is_neutral": true  },
+    { "patch_id": 21, "name": "Neutral 6.5",    "srgb": [160, 160, 160], "is_neutral": true  },
+    { "patch_id": 22, "name": "Neutral 5",      "srgb": [122, 122, 121], "is_neutral": true  },
+    { "patch_id": 23, "name": "Neutral 3.5",    "srgb": [85, 85, 85],    "is_neutral": true  },
+    { "patch_id": 24, "name": "Black 2",        "srgb": [52, 52, 52],    "is_neutral": true  }
+  ]
+}

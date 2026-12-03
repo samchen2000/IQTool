@@ -1,0 +1,26 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "IQ_AP: 執行 GUI",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "iq_ap.main",
+            "cwd": "${workspaceFolder}",
+            "env": { "PYTHONPATH": "${workspaceFolder}/src" },
+            "console": "integratedTerminal",
+            "justMyCode": true
+        },
+        {
+            "name": "IQ_AP: 執行全部測試 (pytest)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "args": ["-v"],
+            "cwd": "${workspaceFolder}",
+            "env": { "PYTHONPATH": "${workspaceFolder}/src" },
+            "console": "integratedTerminal",
+            "justMyCode": false
+        }
+    ]
+}

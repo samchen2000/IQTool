@@ -1,0 +1,157 @@
+"""Unit tests for all 6 MVP IQ metrics, ROI models, and histogram."""
+
+from __future__ import annotations
+
+import math
+
+import cv2
+import numpy as np
+from tests.fixtures.synthetic import (
+    make_checkerboard,
+    make_colorchecker_chart,
+    make_gradient_rgb,
+    make_slanted_edge,
+    make_vignetted_image,
+)
+
+from iq_ap.core.image_buffer import ImageBuffer
+from iq_ap.core.metrics import (
+    ColorCheckerMetric,
+    LaplacianSharpnessMetric,
+    MTFSFRMetric,
+    PSNRMetric,
+    SSIMMetric,
+    UniformityMetric,
+    compute_histogram,
+    convert_sfr_frequency,
+)
+from iq_ap.core.roi import RectROI, UniformityROI
+
+
+def test_psnr_and_ssim_identical_and_degraded() -> None:
+    img = make_gradient_rgb(64, 64)
+    psnr_m = PSNRMetric()
+    ssim_m = SSIMMetric()
+
+    res_p_same = psnr_m.compute(img, reference=img)
+    res_s_same = ssim_m.compute(img, reference=img)
+    assert math.isinf(res_p_same.summary["psnr_db"])
+    assert np.isclose(res_s_same.summary["ssim"], 1.0, atol=1e-6)
+
+    noisy = img.clone(data=np.clip(img.data + 0.05, 0.0, 1.0))
+    res_p_diff = psnr_m.compute(noisy, reference=img)
+    res_s_diff = ssim_m.compute(noisy, reference=img)
+    assert 20.0 < res_p_diff.summary["psnr_db"] < 35.0
+    assert 0.5 < res_s_diff.summary["ssim"] < 1.0
+
+    # RectROI support
+    roi = RectROI(10, 10, 32, 32)
+    res_p_roi = psnr_m.compute(noisy, reference=img, roi=roi)
+    assert math.isfinite(res_p_roi.summary["psnr_db"])
+
+
+def test_laplacian_sharp_exceeds_blurred() -> None:
+    sharp = make_checkerboard(96, 96, tile=8)
+    blurred_arr = cv2.GaussianBlur(sharp.data, (0, 0), sigmaX=2.5)
+    blurred = sharp.clone(data=blurred_arr)
+
+    m = LaplacianSharpnessMetric()
+    s_sharp = m.compute(sharp).summary["laplacian_var"]
+    s_blur = m.compute(blurred).summary["laplacian_var"]
+    assert s_sharp > s_blur * 3.0
+
+
+def test_colorchecker_ideal_chart_and_per_patch_override() -> None:
+    chart, cc_roi = make_colorchecker_chart()
+    metric = ColorCheckerMetric()
+
+    res = metric.compute(chart, roi=cc_roi)
+    assert res.summary["mean_delta_e_00"] < 0.05
+    assert res.summary["max_delta_e_00"] < 0.1
+    assert len(res.tables["patches"]) == 24
+
+    # Individually move patch #1 (Dark Skin) onto patch #19 (White 9.5) and resize it
+    patch19 = cc_roi.patches[18]
+    cc_roi.set_patch(1, cx=patch19.cx, cy=patch19.cy, width=10.0, height=10.0)
+    assert cc_roi.patches[0].overridden is True
+
+    # Recomputing corners with respect_overrides=True must keep patch #1 overridden
+    cc_roi.recompute_patches(respect_overrides=True)
+    assert cc_roi.patches[0].overridden is True
+    assert np.isclose(cc_roi.patches[0].cx, patch19.cx)
+    assert np.isclose(cc_roi.patches[0].width, 10.0)
+
+    res_overridden = metric.compute(chart, roi=cc_roi)
+    # Patch #1 now samples White instead of Dark Skin -> huge Delta E on patch #1 only
+    p1_de = res_overridden.tables["patches"][0]["delta_e_00"]
+    p2_de = res_overridden.tables["patches"][1]["delta_e_00"]
+    assert p1_de > 30.0
+    assert p2_de < 0.1
+
+    # Resetting overrides restores ideal score
+    cc_roi.reset_patch_overrides()
+    assert cc_roi.patches[0].overridden is False
+    res_reset = metric.compute(chart, roi=cc_roi)
+    assert res_reset.summary["mean_delta_e_00"] < 0.05
+
+
+def test_mtf_sfr_sharp_vs_blur_thresholds_and_unit_conversion() -> None:
+    sharp_edge = make_slanted_edge(200, 200, angle_deg=5.0, blur_sigma=0.7)
+    blur_edge = make_slanted_edge(200, 200, angle_deg=5.0, blur_sigma=2.2)
+
+    roi = RectROI(50, 50, 100, 100)
+    metric = MTFSFRMetric()
+
+    res_sharp = metric.compute(sharp_edge, roi=roi)
+    res_blur = metric.compute(blur_edge, roi=roi)
+
+    s50 = res_sharp.summary["mtf50_cy_px"]
+    s30 = res_sharp.summary["mtf30_cy_px"]
+    s20 = res_sharp.summary["mtf20_cy_px"]
+    b50 = res_blur.summary["mtf50_cy_px"]
+
+    assert 0.05 < b50 < s50 <= 0.5
+    assert s50 <= s30 <= s20 <= 0.5
+    assert "sfr" in res_sharp.curves
+    freqs, mtf_vals = res_sharp.curves["sfr"]
+    assert len(freqs) > 10 and len(freqs) == len(mtf_vals)
+    assert np.isclose(mtf_vals[0], 1.0, atol=1e-3)
+
+    # Unit conversions
+    assert np.isclose(convert_sfr_frequency(0.25, "cy/px"), 0.25)
+    assert np.isclose(convert_sfr_frequency(0.25, "LW/PH", image_height=1000), 500.0)
+    assert np.isclose(convert_sfr_frequency(0.25, "lp/mm", pixel_pitch_um=2.0), 125.0)
+
+
+def test_uniformity_5_zones_corner_and_min_to_center() -> None:
+    metric = UniformityMetric()
+
+    # 1. Flat field -> Corner/Center == 100%, Min/Center == 100%
+    flat = ImageBuffer(data=np.full((100, 100, 3), 0.6, dtype=np.float32))
+    res_flat = metric.compute(flat, roi=UniformityROI(box_ratio=0.1, margin_ratio=0.05))
+    assert np.isclose(res_flat.summary["corner_to_center_avg_pct"], 100.0, atol=1e-4)
+    assert np.isclose(res_flat.summary["min_to_center_pct"], 100.0, atol=1e-4)
+    assert len(res_flat.tables["zones"]) == 5
+
+    # 2. Vignetted field -> Corner/Center < 100% and Min/Center <= Corner/Center avg
+    vig = make_vignetted_image(200, 200, center_val=0.8, falloff=0.5)
+    res_vig = metric.compute(vig, roi=UniformityROI(box_ratio=0.1, margin_ratio=0.05))
+    corner_avg = res_vig.summary["corner_to_center_avg_pct"]
+    min_ratio = res_vig.summary["min_to_center_pct"]
+    assert 40.0 < corner_avg < 85.0
+    assert min_ratio <= corner_avg + 1e-4
+    for key in (
+        "corner_tl_to_center_pct",
+        "corner_tr_to_center_pct",
+        "corner_bl_to_center_pct",
+        "corner_br_to_center_pct",
+    ):
+        assert key in res_vig.summary
+
+
+def test_histogram_stats() -> None:
+    img = make_gradient_rgb(64, 64)
+    h = compute_histogram(img, bins=256)
+    assert h["R"].shape == (256,)
+    assert h["Y"].shape == (256,)
+    assert 0.3 < float(h["mean_luma"]) < 0.7

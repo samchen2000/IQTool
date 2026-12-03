@@ -1,0 +1,81 @@
+"""Headless PySide6 GUI & AppController end-to-end smoke test (QT_QPA_PLATFORM=offscreen)."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication
+from tests.fixtures.synthetic import make_colorchecker_chart
+
+from iq_ap.io.image_saver import save_image
+from iq_ap.ui.main_window import MainWindow
+
+
+def _get_qapp() -> QApplication:
+    app = QApplication.instance()
+    if app is None:
+        app = QApplication([])
+    return app  # type: ignore[return-value]
+
+
+def test_main_window_end_to_end_smoke(tmp_path: Path) -> None:
+    app = _get_qapp()
+    win = MainWindow()
+
+    # Save a synthetic ColorChecker chart and load it via AppController
+    chart_img, _ = make_colorchecker_chart(360, 240)
+    img_path = tmp_path / "chart.png"
+    save_image(chart_img, img_path)
+
+    win.controller.load_image(img_path)
+    win.controller.tasks.wait_for_done(5000)
+    app.processEvents()
+
+    assert win.controller.state.source_image is not None
+    assert win.pipeline_panel.list_widget.count() == 8
+
+    # Exercise selecting CCM operator (3x3 matrix editor) & toggling Linear RGB
+    ccm_row = next(
+        i for i, s in enumerate(win.controller.state.pipeline_config.steps) if s.op_id == "ccm"
+    )
+    win.pipeline_panel.list_widget.setCurrentRow(ccm_row)
+    win.controller.set_linear_color_ops(False)
+    win.controller.set_linear_color_ops(True)
+
+    # Exercise all ROI overlay modes including per-patch ColorChecker editing
+    for mode in ("rect", "sfr", "colorchecker", "uniformity", "none"):
+        win.controller.set_roi_mode(mode)  # type: ignore[arg-type]
+        app.processEvents()
+
+    win.controller.set_roi_mode("colorchecker")
+    win._on_cc_patch_edited(1, 100.0, 80.0, 22.0, 20.0)
+    assert win.controller.state.colorchecker_roi is not None
+    p1 = win.controller.state.colorchecker_roi.patches[0]
+    assert p1.overridden is True
+    assert p1.cx == 100.0 and p1.width == 22.0
+
+    # Compute all 6 metrics asynchronously and verify UI population
+    win.controller.compute_metrics_async()
+    win.controller.tasks.wait_for_done(5000)
+    app.processEvents()
+
+    assert "psnr" in win.controller.state.metric_results
+    assert "ssim" in win.controller.state.metric_results
+    assert "laplacian" in win.controller.state.metric_results
+    assert "colorchecker" in win.controller.state.metric_results
+    assert "uniformity" in win.controller.state.metric_results
+    assert win.metrics_panel.cc_table.rowCount() == 24
+    assert win.metrics_panel.uni_table.rowCount() == 5
+    assert "%" in win.metrics_panel.lbl_uni_corner_avg.text()
+    assert "%" in win.metrics_panel.lbl_uni_min_center.text()
+
+    # Exercise SFR unit switching
+    for unit in ("cy/px", "LW/PH", "lp/mm"):
+        win.metrics_panel.combo_sfr_unit.setCurrentText(unit)
+        app.processEvents()
+
+    win.close()
+    app.processEvents()
