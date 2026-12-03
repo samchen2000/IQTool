@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
+from collections import OrderedDict
 from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any
@@ -78,14 +80,36 @@ class ProcessingPipeline:
     - The pipeline always converts back to `"sRGB"` before sRGB operators and before returning.
     """
 
-    def __init__(self, registry: OperatorRegistry | None = None) -> None:
+    def __init__(
+        self,
+        registry: OperatorRegistry | None = None,
+        *,
+        max_cache_entries: int = 24,
+    ) -> None:
         self.registry = registry or create_default_operator_registry()
-        self._cache: dict[str, ImageBuffer] = {}
+        self._cache: OrderedDict[str, ImageBuffer] = OrderedDict()
+        self._cache_lock = threading.RLock()
+        self._max_cache_entries = max(1, int(max_cache_entries))
         self.last_cache_hits: int = 0
         self.last_transfer_conversions: int = 0
 
     def clear_cache(self) -> None:
-        self._cache.clear()
+        with self._cache_lock:
+            self._cache.clear()
+
+    def _cache_get(self, key: str) -> ImageBuffer | None:
+        with self._cache_lock:
+            buf = self._cache.get(key)
+            if buf is not None:
+                self._cache.move_to_end(key)
+            return buf
+
+    def _cache_put(self, key: str, value: ImageBuffer) -> None:
+        with self._cache_lock:
+            self._cache[key] = value
+            self._cache.move_to_end(key)
+            while len(self._cache) > self._max_cache_entries:
+                self._cache.popitem(last=False)
 
     def run(
         self,
@@ -111,14 +135,16 @@ class ProcessingPipeline:
             step_sig = _hash_step(step)
             prefix_hash = hashlib.sha256(f"{prefix_hash}|{step_sig}".encode()).hexdigest()[:16]
 
-            if use_cache and prefix_hash in self._cache:
-                current = self._cache[prefix_hash]
-                self.last_cache_hits += 1
-                continue
+            if use_cache:
+                cached = self._cache_get(prefix_hash)
+                if cached is not None:
+                    current = cached
+                    self.last_cache_hits += 1
+                    continue
 
             if not step.enabled:
                 if use_cache:
-                    self._cache[prefix_hash] = current
+                    self._cache_put(prefix_hash, current)
                 continue
 
             op = self.registry.get(step.op_id)
@@ -131,7 +157,7 @@ class ProcessingPipeline:
 
             current = op.apply(current, step.params)
             if use_cache:
-                self._cache[prefix_hash] = current
+                self._cache_put(prefix_hash, current)
 
         if current.transfer != "sRGB":
             current = ensure_transfer(current, "sRGB")

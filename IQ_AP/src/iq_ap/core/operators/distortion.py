@@ -73,7 +73,7 @@ class DistortionOperator(ImageOperator):
             None,
             new_camera_matrix,
             (w, h),
-            cv2.CV_32FC1,
+            cv2.CV_16SC2,
         )
 
         border_map = {
@@ -89,4 +89,5 @@ class DistortionOperator(ImageOperator):
             borderMode=border_map.get(border_choice, cv2.BORDER_CONSTANT),
             borderValue=0.0,
         )
+        del map_x, map_y
         return image.clone(data=out)

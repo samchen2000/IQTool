@@ -22,6 +22,7 @@ class FunctionWorker(QRunnable):
         job_id: int,
         signals: WorkerSignals,
         fn: Callable[..., Any],
+        should_run: Callable[[], bool] | None = None,
         *args: Any,
         **kwargs: Any,
     ) -> None:
@@ -30,10 +31,14 @@ class FunctionWorker(QRunnable):
         self.job_id = job_id
         self.signals = signals
         self.fn = fn
+        self._should_run = should_run
         self.args = args
         self.kwargs = kwargs
 
     def run(self) -> None:
+        if self._should_run is not None and not self._should_run():
+            self.signals.finished.emit(self.job_id, None)
+            return
         try:
             result = self.fn(*self.args, **self.kwargs)
         except Exception as exc:  # noqa: BLE001
@@ -49,8 +54,19 @@ class AsyncTaskManager(QObject):
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._pool = QThreadPool.globalInstance()
+        self._channel_pools: dict[str, QThreadPool] = {}
         self._latest_job_id: dict[str, int] = {}
         self._in_flight: dict[tuple[str, int], tuple[FunctionWorker, WorkerSignals]] = {}
+
+    def _pool_for_channel(self, channel: str, serialize: bool) -> QThreadPool:
+        if not serialize:
+            return self._pool
+        pool = self._channel_pools.get(channel)
+        if pool is None:
+            pool = QThreadPool(self)
+            pool.setMaxThreadCount(1)
+            self._channel_pools[channel] = pool
+        return pool
 
     def submit(
         self,
@@ -59,13 +75,21 @@ class AsyncTaskManager(QObject):
         on_success: Callable[[Any], None],
         on_error: Callable[[str], None] | None = None,
         *args: Any,
+        serialize: bool = False,
         **kwargs: Any,
     ) -> int:
         job_id = self._latest_job_id.get(channel, 0) + 1
         self._latest_job_id[channel] = job_id
 
         signals = WorkerSignals(parent=self)
-        worker = FunctionWorker(job_id, signals, fn, *args, **kwargs)
+        worker = FunctionWorker(
+            job_id,
+            signals,
+            fn,
+            lambda: self._latest_job_id.get(channel) == job_id,
+            *args,
+            **kwargs,
+        )
         key = (channel, job_id)
         self._in_flight[key] = (worker, signals)
 
@@ -89,8 +113,11 @@ class AsyncTaskManager(QObject):
 
         signals.finished.connect(_handle_done)
         signals.error.connect(_handle_err)
-        self._pool.start(worker)
+        self._pool_for_channel(channel, serialize).start(worker)
         return job_id
 
     def wait_for_done(self, msecs: int = 5000) -> bool:
-        return bool(self._pool.waitForDone(msecs))
+        ok = bool(self._pool.waitForDone(msecs))
+        for pool in self._channel_pools.values():
+            ok = bool(pool.waitForDone(msecs)) and ok
+        return ok

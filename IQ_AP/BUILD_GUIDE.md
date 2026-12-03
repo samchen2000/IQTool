@@ -222,3 +222,8 @@ python -m PyInstaller --clean --noconfirm build\iq_ap.spec
 # 7) 執行結果
 .\dist\IQ_AP.exe
 ```
+## 以模組方式執行（.\.venv\Scripts\python.exe -m iq_ap.main）
+## 直接執行檔案（.\.venv\Scripts\python.exe src\iq_ap\main.py）
+## 執行環境提醒
+`settings.json` 與 `launch.json` 均已設定使用 `IQ_AP\.venv\Scripts\python.exe`。
+## 若您在終端機手動執行，請先切換到 `d:\IQ app\python\IQTool\IQ_AP` 目錄並使用該目錄的 .venv Python 執行（勿使用系統全域 Python，因為全域環境未安裝 PySide6 等相依套件）：

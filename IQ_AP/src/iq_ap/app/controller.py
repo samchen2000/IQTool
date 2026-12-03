@@ -234,6 +234,7 @@ class AppController(QObject):
             _work,
             _done,
             lambda msg: self.error_occurred.emit(f"Pipeline 運算錯誤：{msg}"),
+            serialize=True,
         )
 
     def compute_metrics_async(self, metric_ids: list[str] | None = None) -> None:
