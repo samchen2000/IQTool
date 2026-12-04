@@ -228,9 +228,10 @@ class MetricsPanel(QWidget):
         cfg_row = QHBoxLayout()
         cfg_row.addWidget(QLabel("取樣框比例："))
         self.spin_uni_box = QDoubleSpinBox()
-        self.spin_uni_box.setRange(0.02, 0.30)
+        self.spin_uni_box.setRange(0.02, 0.35)
+        self.spin_uni_box.setDecimals(4)
         self.spin_uni_box.setSingleStep(0.01)
-        self.spin_uni_box.setValue(0.10)
+        self.spin_uni_box.setValue(round(1.0 / 6.0, 4))
         cfg_row.addWidget(self.spin_uni_box)
 
         cfg_row.addWidget(QLabel("邊距比例："))
@@ -420,9 +421,32 @@ class MetricsPanel(QWidget):
         m20 = convert_sfr_frequency(
             s["mtf20_cy_px"], unit, image_height=img_h, pixel_pitch_um=pitch_um
         )
+        m50_lwph = float(
+            s.get(
+                "mtf50_lw_ph",
+                convert_sfr_frequency(s["mtf50_cy_px"], "LW/PH", image_height=img_h),
+            )
+        )
+        m30_lwph = float(
+            s.get(
+                "mtf30_lw_ph",
+                convert_sfr_frequency(s["mtf30_cy_px"], "LW/PH", image_height=img_h),
+            )
+        )
+        m20_lwph = float(
+            s.get(
+                "mtf20_lw_ph",
+                convert_sfr_frequency(s["mtf20_cy_px"], "LW/PH", image_height=img_h),
+            )
+        )
         fmt = ".4f" if unit == "cy/px" else ".1f"
-        self.lbl_mtf50.setText(f"{m50:{fmt}} {unit}")
-        self.lbl_mtf30.setText(f"{m30:{fmt}} {unit}")
-        self.lbl_mtf20.setText(f"{m20:{fmt}} {unit}")
+        if unit == "LW/PH":
+            self.lbl_mtf50.setText(f"{m50_lwph:.1f} LW/PH  ({s['mtf50_cy_px']:.4f} cy/px)")
+            self.lbl_mtf30.setText(f"{m30_lwph:.1f} LW/PH  ({s['mtf30_cy_px']:.4f} cy/px)")
+            self.lbl_mtf20.setText(f"{m20_lwph:.1f} LW/PH  ({s['mtf20_cy_px']:.4f} cy/px)")
+        else:
+            self.lbl_mtf50.setText(f"{m50:{fmt}} {unit}  ({m50_lwph:.1f} LW/PH)")
+            self.lbl_mtf30.setText(f"{m30:{fmt}} {unit}  ({m30_lwph:.1f} LW/PH)")
+            self.lbl_mtf20.setText(f"{m20:{fmt}} {unit}  ({m20_lwph:.1f} LW/PH)")
         self.lbl_mtf_nyq.setText(f"{s['mtf_nyquist']:.4f}")
         self.lbl_edge_angle.setText(f"{s['edge_angle_deg']:.2f}°")

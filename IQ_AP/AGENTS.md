@@ -59,6 +59,7 @@
 1. **文件先行與同步紀錄**：
    - 新增或調整規格、演算法公式、Preset Schema 時，先更新 `PRD.md` / `DESIGN.md`。
    - 每次完成架構文件修訂或功能變更後，必須更新 `README.md` 的「修改紀錄 (Changelog)」，簡短敘述修改項目與內容。
+   - 每次完成功能變更後，修改過的操作內容如有改變，必須同步更新 `USER_MANUAL.md` 中的對應操作說明。
 2. **Python 程式碼與數值安全**：
    - 全部公開 API 須具完整 Python 3.11+ Type Hints。
    - 算子**嚴禁原地修改（in-place mutate）**傳入的 `ImageBuffer.data`，以免破壞原圖與 Pipeline 節點快取。

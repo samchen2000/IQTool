@@ -32,6 +32,7 @@ class ImageViewer(QGraphicsView):
     rect_roi_changed = Signal(object)  # RectROI
     colorchecker_roi_changed = Signal(object)  # ColorCheckerROI
     colorchecker_patch_selected = Signal(int)  # patch_id 1..24
+    uniformity_roi_changed = Signal(object)  # UniformityROI
 
     def __init__(self, parent: object = None) -> None:
         super().__init__(parent)  # type: ignore[arg-type]
@@ -66,6 +67,7 @@ class ImageViewer(QGraphicsView):
             on_rect_changed=lambda r: self.rect_roi_changed.emit(r),
             on_colorchecker_changed=lambda c: self.colorchecker_roi_changed.emit(c),
             on_patch_selected=lambda pid: self.colorchecker_patch_selected.emit(pid),
+            on_uniformity_changed=lambda u: self.uniformity_roi_changed.emit(u),
         )
 
     def set_images(

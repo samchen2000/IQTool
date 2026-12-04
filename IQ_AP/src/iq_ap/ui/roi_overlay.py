@@ -4,8 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QBrush, QColor, QFont, QPen, QPolygonF
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QCursor,
+    QFont,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPixmap,
+    QPolygonF,
+)
 from PySide6.QtWidgets import (
     QGraphicsEllipseItem,
     QGraphicsItem,
@@ -18,8 +28,49 @@ from PySide6.QtWidgets import (
 from iq_ap.core.roi import ColorCheckerROI, PatchROI, RectROI, UniformityROI
 
 
+def _create_red_hand_cursor() -> QCursor:
+    """Create a high-visibility red hand cursor for stretchable corner handles."""
+    size = 24
+    pixmap = QPixmap(size, size)
+    pixmap.fill(Qt.GlobalColor.transparent)
+
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+    # Stylized open-hand / grab silhouette pointing up-left
+    hand = QPainterPath()
+    hand.moveTo(9, 13)
+    hand.lineTo(9, 4)
+    hand.lineTo(11.5, 4)
+    hand.lineTo(11.5, 10)
+    hand.lineTo(12.5, 10)
+    hand.lineTo(12.5, 3)
+    hand.lineTo(15, 3)
+    hand.lineTo(15, 10)
+    hand.lineTo(16, 10)
+    hand.lineTo(16, 4.5)
+    hand.lineTo(18.5, 4.5)
+    hand.lineTo(18.5, 11)
+    hand.lineTo(19.5, 11)
+    hand.lineTo(19.5, 7)
+    hand.lineTo(21.5, 7)
+    hand.lineTo(21.5, 15.5)
+    hand.lineTo(18.5, 21)
+    hand.lineTo(10, 21)
+    hand.lineTo(5.5, 14.5)
+    hand.lineTo(7.5, 12.5)
+    hand.closeSubpath()
+
+    painter.setPen(QPen(Qt.GlobalColor.white, 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    painter.setBrush(QBrush(QColor(235, 35, 35)))
+    painter.drawPath(hand)
+    painter.end()
+
+    return QCursor(pixmap, 12, 10)
+
+
 class _DraggableCornerHandle(QGraphicsEllipseItem):
-    """Draggable corner handle for RectROI or ColorChecker 4-corner alignment."""
+    """Draggable corner handle for RectROI, SFR ROI, or ColorChecker 4-corner alignment."""
 
     def __init__(
         self,
@@ -34,19 +85,34 @@ class _DraggableCornerHandle(QGraphicsEllipseItem):
         self.index = index
         self._on_moved = on_moved
         self._suppress = False
+        self._base_pen = QPen(Qt.GlobalColor.white, 1.5)
+        self._hover_pen = QPen(QColor(255, 60, 60), 2.2)
         self.setPos(x, y)
         self.setZValue(30)
         c = color or QColor(255, 80, 80)
         self.setBrush(QBrush(c))
-        self.setPen(QPen(Qt.GlobalColor.white, 1.5))
+        self.setPen(self._base_pen)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
-        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        self.setAcceptHoverEvents(True)
+        self._red_hand_cursor = _create_red_hand_cursor()
+        self.setCursor(self._red_hand_cursor)
 
     def set_position_silent(self, x: float, y: float) -> None:
         self._suppress = True
         self.setPos(x, y)
         self._suppress = False
+
+    def hoverEnterEvent(self, event: object) -> None:
+        self.setCursor(self._red_hand_cursor)
+        self.setPen(self._hover_pen)
+        self.setScale(1.25)
+        super().hoverEnterEvent(event)  # type: ignore[arg-type]
+
+    def hoverLeaveEvent(self, event: object) -> None:
+        self.setPen(self._base_pen)
+        self.setScale(1.0)
+        super().hoverLeaveEvent(event)  # type: ignore[arg-type]
 
     def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value: object) -> object:
         if (
@@ -55,6 +121,99 @@ class _DraggableCornerHandle(QGraphicsEllipseItem):
             and isinstance(value, QPointF)
         ):
             self._on_moved(self.index, float(value.x()), float(value.y()))
+        return super().itemChange(change, value)
+
+
+class _DraggableRectBox(QGraphicsRectItem):
+    """Movable rectangular ROI box (used by General RectROI and MTF/SFR ROI)."""
+
+    def __init__(
+        self,
+        x: float,
+        y: float,
+        width: float,
+        height: float,
+        color: QColor,
+        on_moved: Callable[[float, float], None],
+    ) -> None:
+        super().__init__(0.0, 0.0, width, height)
+        self._on_moved = on_moved
+        self._suppress = False
+        self.setPos(x, y)
+        self.setPen(QPen(color, 2.0))
+        self.setBrush(QBrush(QColor(color.red(), color.green(), color.blue(), 25)))
+        self.setZValue(20)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
+        self.setCursor(Qt.CursorShape.SizeAllCursor)
+
+    def sync_geometry_silent(self, x: float, y: float, width: float, height: float) -> None:
+        self._suppress = True
+        self.setPos(x, y)
+        self.setRect(0.0, 0.0, width, height)
+        self._suppress = False
+
+    def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value: object) -> object:
+        if (
+            change == QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged
+            and not self._suppress
+            and isinstance(value, QPointF)
+        ):
+            self._on_moved(float(value.x()), float(value.y()))
+        return super().itemChange(change, value)
+
+
+class _DraggableUniformityBox(QGraphicsRectItem):
+    """Movable sampling zone box for 5-zone Uniformity analysis."""
+
+    def __init__(
+        self,
+        zone_name: str,
+        x: float,
+        y: float,
+        width: float,
+        height: float,
+        img_w: int,
+        img_h: int,
+        color: QColor,
+        on_moved: Callable[[str, float, float], None],
+    ) -> None:
+        super().__init__(0.0, 0.0, width, height)
+        self.zone_name = zone_name
+        self._img_w = img_w
+        self._img_h = img_h
+        self._on_moved = on_moved
+        self._suppress = False
+
+        self.setPos(x, y)
+        self.setPen(QPen(color, 2.0))
+        self.setBrush(QBrush(QColor(color.red(), color.green(), color.blue(), 35)))
+        self.setZValue(20)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
+        self.setCursor(Qt.CursorShape.SizeAllCursor)
+
+        txt = QGraphicsSimpleTextItem(zone_name, self)
+        txt.setBrush(QBrush(color))
+        txt.setPos(3.0, 3.0)
+
+    def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value: object) -> object:
+        if (
+            change == QGraphicsItem.GraphicsItemChange.ItemPositionChange
+            and not self._suppress
+            and isinstance(value, QPointF)
+        ):
+            max_x = max(0.0, self._img_w - self.rect().width())
+            max_y = max(0.0, self._img_h - self.rect().height())
+            cx = max(0.0, min(max_x, float(value.x())))
+            cy = max(0.0, min(max_y, float(value.y())))
+            return QPointF(cx, cy)
+        if (
+            change == QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged
+            and not self._suppress
+            and isinstance(value, QPointF)
+        ):
+            self._on_moved(self.zone_name, float(value.x()), float(value.y()))
         return super().itemChange(change, value)
 
 
@@ -135,14 +294,16 @@ class ROIOverlayManager:
         on_rect_changed: Callable[[RectROI], None],
         on_colorchecker_changed: Callable[[ColorCheckerROI], None],
         on_patch_selected: Callable[[int], None],
+        on_uniformity_changed: Callable[[UniformityROI], None] | None = None,
     ) -> None:
         self.scene = scene
         self._on_rect_changed = on_rect_changed
         self._on_cc_changed = on_colorchecker_changed
         self._on_patch_selected = on_patch_selected
+        self._on_uniformity_changed = on_uniformity_changed
 
         self._items: list[QGraphicsItem] = []
-        self._rect_box: QGraphicsRectItem | None = None
+        self._rect_box: _DraggableRectBox | None = None
         self._rect_handles: list[_DraggableCornerHandle] = []
         self._active_rect: RectROI | None = None
 
@@ -151,6 +312,8 @@ class ROIOverlayManager:
         self._cc_handles: list[_DraggableCornerHandle] = []
         self._cc_patch_items: list[_DraggablePatchItem] = []
         self._selected_patch_id: int = 1
+
+        self._u_roi: UniformityROI | None = None
 
     def clear(self) -> None:
         for item in self._items:
@@ -164,6 +327,7 @@ class ROIOverlayManager:
         self._cc_poly = None
         self._cc_handles.clear()
         self._cc_patch_items.clear()
+        self._u_roi = None
 
     def show_rect_roi(
         self, roi: RectROI, *, label: str = "ROI", color: QColor | None = None
@@ -172,21 +336,23 @@ class ROIOverlayManager:
         self._active_rect = RectROI(roi.x, roi.y, roi.width, roi.height)
         c = color or QColor(0, 220, 255)
 
-        box = QGraphicsRectItem(QRectF(roi.x, roi.y, roi.width, roi.height))
-        box.setPen(QPen(c, 2.0))
-        box.setBrush(QBrush(QColor(c.red(), c.green(), c.blue(), 25)))
-        box.setZValue(20)
+        box = _DraggableRectBox(
+            roi.x, roi.y, roi.width, roi.height, c, self._on_rect_box_moved
+        )
         self.scene.addItem(box)
         self._items.append(box)
         self._rect_box = box
 
         txt = QGraphicsSimpleTextItem(label, box)
         txt.setBrush(QBrush(c))
-        txt.setPos(roi.x + 4, max(0.0, roi.y - 18))
+        txt.setPos(4.0, -18.0)
 
+        # 4 corner handles: 0=TL, 1=TR, 2=BR, 3=BL
         pts = [
             (roi.x, roi.y),
+            (roi.x + roi.width, roi.y),
             (roi.x + roi.width, roi.y + roi.height),
+            (roi.x, roi.y + roi.height),
         ]
         for idx, (hx, hy) in enumerate(pts):
             h = _DraggableCornerHandle(idx, hx, hy, self._on_rect_handle_moved, color=c)
@@ -194,22 +360,43 @@ class ROIOverlayManager:
             self._items.append(h)
             self._rect_handles.append(h)
 
-    def _on_rect_handle_moved(self, index: int, x: float, y: float) -> None:
-        if self._active_rect is None or self._rect_box is None or len(self._rect_handles) < 2:
+    def _on_rect_box_moved(self, new_x: float, new_y: float) -> None:
+        if self._active_rect is None or len(self._rect_handles) < 4:
             return
-        p0 = self._rect_handles[0].pos()
-        p1 = self._rect_handles[1].pos()
-        x0, x1 = min(p0.x(), p1.x()), max(p0.x(), p1.x())
-        y0, y1 = min(p0.y(), p1.y()), max(p0.y(), p1.y())
-        self._active_rect = RectROI(x0, y0, max(8.0, x1 - x0), max(8.0, y1 - y0))
-        self._rect_box.setRect(
-            QRectF(
-                self._active_rect.x,
-                self._active_rect.y,
-                self._active_rect.width,
-                self._active_rect.height,
-            )
-        )
+        w, h = self._active_rect.width, self._active_rect.height
+        self._active_rect = RectROI(new_x, new_y, w, h)
+        pts = [
+            (new_x, new_y),
+            (new_x + w, new_y),
+            (new_x + w, new_y + h),
+            (new_x, new_y + h),
+        ]
+        for handle, (hx, hy) in zip(self._rect_handles, pts, strict=True):
+            handle.set_position_silent(hx, hy)
+        self._on_rect_changed(self._active_rect)
+
+    def _on_rect_handle_moved(self, index: int, x: float, y: float) -> None:
+        if self._active_rect is None or self._rect_box is None or len(self._rect_handles) < 4:
+            return
+        opposite_idx = (index + 2) % 4
+        opp = self._rect_handles[opposite_idx].pos()
+        x0, x1 = min(x, float(opp.x())), max(x, float(opp.x()))
+        y0, y1 = min(y, float(opp.y())), max(y, float(opp.y()))
+        new_w = max(8.0, x1 - x0)
+        new_h = max(8.0, y1 - y0)
+
+        self._active_rect = RectROI(x0, y0, new_w, new_h)
+        self._rect_box.sync_geometry_silent(x0, y0, new_w, new_h)
+
+        pts = [
+            (x0, y0),
+            (x0 + new_w, y0),
+            (x0 + new_w, y0 + new_h),
+            (x0, y0 + new_h),
+        ]
+        for i, (handle, (hx, hy)) in enumerate(zip(self._rect_handles, pts, strict=True)):
+            if i != index:
+                handle.set_position_silent(hx, hy)
         self._on_rect_changed(self._active_rect)
 
     def show_colorchecker_roi(self, cc_roi: ColorCheckerROI, selected_patch_id: int = 1) -> None:
@@ -283,17 +470,28 @@ class ROIOverlayManager:
 
     def show_uniformity_roi(self, u_roi: UniformityROI, img_w: int, img_h: int) -> None:
         self.clear()
+        self._u_roi = u_roi
         zones = u_roi.build_zones(img_w, img_h)
         for zone in zones:
             c = QColor(0, 255, 140) if zone.name == "Center" else QColor(255, 190, 0)
             r = zone.rect
-            box = QGraphicsRectItem(QRectF(r.x, r.y, r.width, r.height))
-            box.setPen(QPen(c, 2.0))
-            box.setBrush(QBrush(QColor(c.red(), c.green(), c.blue(), 35)))
-            box.setZValue(20)
+            box = _DraggableUniformityBox(
+                zone.name,
+                r.x,
+                r.y,
+                r.width,
+                r.height,
+                img_w,
+                img_h,
+                c,
+                self._handle_uniformity_zone_moved,
+            )
             self.scene.addItem(box)
             self._items.append(box)
 
-            txt = QGraphicsSimpleTextItem(zone.name, box)
-            txt.setBrush(QBrush(c))
-            txt.setPos(r.x + 3, r.y + 3)
+    def _handle_uniformity_zone_moved(self, zone_name: str, x: float, y: float) -> None:
+        if self._u_roi is None:
+            return
+        self._u_roi.set_zone_position(zone_name, x, y)
+        if self._on_uniformity_changed is not None:
+            self._on_uniformity_changed(self._u_roi)

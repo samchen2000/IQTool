@@ -184,8 +184,17 @@ class UniformityZoneROI:
 class UniformityROI:
     """Center + 4 Corners (5-zone) Uniformity ROI specification."""
 
-    box_ratio: float = 0.10  # sampling box width/height as fraction of image dimensions
+    box_ratio: float = 1.0 / 6.0  # sampling box width/height as 1/6 of image dimensions
     margin_ratio: float = 0.05  # distance from image edge to corner box border
+    zone_overrides: dict[str, tuple[float, float]] = field(default_factory=dict)
+
+    def set_zone_position(self, name: str, x: float, y: float) -> None:
+        """Override the top-left (x, y) position of a specific uniformity zone."""
+        self.zone_overrides[name] = (float(x), float(y))
+
+    def reset_zone_overrides(self) -> None:
+        """Clear manual zone position overrides and revert to default 5-zone layout."""
+        self.zone_overrides.clear()
 
     def build_zones(self, img_w: int, img_h: int) -> list[UniformityZoneROI]:
         """Generate the 5 sampling zones (Center + TL/TR/BL/BR) for given image size."""
@@ -202,10 +211,22 @@ class UniformityROI:
         rx = max(0.0, img_w - mx - bw)
         by = max(0.0, img_h - my - bh)
 
-        return [
-            UniformityZoneROI("Center", RectROI(cx, cy, bw, bh)),
-            UniformityZoneROI("TopLeft", RectROI(mx, my, bw, bh)),
-            UniformityZoneROI("TopRight", RectROI(rx, my, bw, bh)),
-            UniformityZoneROI("BottomLeft", RectROI(mx, by, bw, bh)),
-            UniformityZoneROI("BottomRight", RectROI(rx, by, bw, bh)),
+        defaults = [
+            ("Center", cx, cy),
+            ("TopLeft", mx, my),
+            ("TopRight", rx, my),
+            ("BottomLeft", mx, by),
+            ("BottomRight", rx, by),
         ]
+        zones: list[UniformityZoneROI] = []
+        max_x = max(0.0, img_w - bw)
+        max_y = max(0.0, img_h - bh)
+        for name, dx, dy in defaults:
+            if name in self.zone_overrides:
+                ox, oy = self.zone_overrides[name]
+                zx = float(np.clip(ox, 0.0, max_x))
+                zy = float(np.clip(oy, 0.0, max_y))
+            else:
+                zx, zy = dx, dy
+            zones.append(UniformityZoneROI(name, RectROI(zx, zy, bw, bh)))
+        return zones

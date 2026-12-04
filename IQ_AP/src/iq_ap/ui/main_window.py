@@ -27,6 +27,7 @@ from iq_ap.app.state import ROIMode
 from iq_ap.core.image_buffer import ImageBuffer
 from iq_ap.core.pipeline import PipelineConfig
 from iq_ap.core.roi import ColorCheckerROI, RectROI
+from iq_ap.ui.help_dialog import HelpDialog
 from iq_ap.ui.image_viewer import ImageViewer
 from iq_ap.ui.metrics_panel import MetricsPanel
 from iq_ap.ui.param_panel import ParamPanel
@@ -44,6 +45,7 @@ class MainWindow(QMainWindow):
 
         self.viewer = ImageViewer(self)
         self.setCentralWidget(self.viewer)
+        self._help_dialog: HelpDialog | None = None
 
         self._build_left_dock()
         self._build_right_dock()
@@ -159,6 +161,14 @@ class MainWindow(QMainWindow):
         file_menu.addSeparator()
         file_menu.addAction(act_export)
 
+        # Help Menu
+        help_menu = self.menuBar().addMenu("說明(&H)")
+        act_manual = QAction("使用手冊 (User Manual)", self)
+        act_manual.setShortcut("F1")
+        act_manual.triggered.connect(self._on_open_help)
+        help_menu.addAction(act_manual)
+        self.act_manual = act_manual
+
     def _build_statusbar(self) -> None:
         self.lbl_pixel_info = QLabel("像素：(—, —) RGB=(—, —, —)")
         self.statusBar().addPermanentWidget(self.lbl_pixel_info)
@@ -209,6 +219,9 @@ class MainWindow(QMainWindow):
             lambda pid: self.metrics_panel.sync_colorchecker_roi(
                 ctrl.state.colorchecker_roi, selected_patch_id=pid
             )
+        )
+        self.viewer.uniformity_roi_changed.connect(
+            lambda u: ctrl.update_uniformity_roi(u, refresh_overlay=False)
         )
 
         # MetricsPanel -> Controller / Viewer
@@ -272,6 +285,15 @@ class MainWindow(QMainWindow):
         )
         if path:
             self.controller.export_metrics_report(path)
+
+    def _on_open_help(self) -> None:
+        if self._help_dialog is None:
+            self._help_dialog = HelpDialog(parent=self)
+        else:
+            self._help_dialog.reload_manual()
+        self._help_dialog.show()
+        self._help_dialog.raise_()
+        self._help_dialog.activateWindow()
 
     def _on_image_loaded(self, img: ImageBuffer) -> None:
         self.viewer.set_images(img, img, reset_view=True)

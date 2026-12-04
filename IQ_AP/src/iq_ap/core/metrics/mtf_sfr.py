@@ -216,6 +216,15 @@ class MTFSFRMetric(IQMetric):
                 "mtf50_cy_px": mtf50,
                 "mtf30_cy_px": mtf30,
                 "mtf20_cy_px": mtf20,
+                "mtf50_lw_ph": float(
+                    convert_sfr_frequency(mtf50, "LW/PH", image_height=image.height)
+                ),
+                "mtf30_lw_ph": float(
+                    convert_sfr_frequency(mtf30, "LW/PH", image_height=image.height)
+                ),
+                "mtf20_lw_ph": float(
+                    convert_sfr_frequency(mtf20, "LW/PH", image_height=image.height)
+                ),
                 "mtf_nyquist": mtf_at_nyq,
                 "edge_angle_deg": angle_deg,
             },

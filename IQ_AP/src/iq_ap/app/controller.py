@@ -199,9 +199,12 @@ class AppController(QObject):
     def update_colorchecker_roi(self, cc_roi: ColorCheckerROI) -> None:
         self.state.colorchecker_roi = cc_roi
 
-    def update_uniformity_roi(self, u_roi: UniformityROI) -> None:
+    def update_uniformity_roi(
+        self, u_roi: UniformityROI, *, refresh_overlay: bool = True
+    ) -> None:
         self.state.uniformity_roi = u_roi
-        self.roi_changed.emit(self.state.roi_mode)
+        if refresh_overlay:
+            self.roi_changed.emit(self.state.roi_mode)
 
     def schedule_pipeline(self, *, use_proxy: bool = False) -> None:
         if self.state.source_image is None:

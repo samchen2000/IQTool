@@ -86,4 +86,4 @@ class AppState:
         self.rect_roi = RectROI(w * 0.25, h * 0.25, w * 0.5, h * 0.5)
         self.sfr_roi = RectROI(w * 0.35, h * 0.35, w * 0.3, h * 0.3)
         self.colorchecker_roi = ColorCheckerROI.from_image_bounds(w, h)
-        self.uniformity_roi = UniformityROI(box_ratio=0.10, margin_ratio=0.05)
+        self.uniformity_roi = UniformityROI(box_ratio=1.0 / 6.0, margin_ratio=0.05)

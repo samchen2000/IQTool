@@ -13,6 +13,7 @@ RESOURCES_DIR = PROJECT_ROOT / "resources"
 
 datas = [
     (str(RESOURCES_DIR), "resources"),
+    (str(PROJECT_ROOT / "USER_MANUAL.md"), "."),
 ]
 
 # Exclude unused heavy Qt and standard-library modules to reduce single-file .exe size & startup time
