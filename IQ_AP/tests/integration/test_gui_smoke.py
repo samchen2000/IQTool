@@ -45,8 +45,8 @@ def test_main_window_end_to_end_smoke(tmp_path: Path) -> None:
     win.controller.set_linear_color_ops(False)
     win.controller.set_linear_color_ops(True)
 
-    # Exercise all ROI overlay modes including per-patch ColorChecker editing
-    for mode in ("rect", "sfr", "colorchecker", "uniformity", "none"):
+    # Exercise all ROI overlay modes including per-patch ColorChecker and SNR editing
+    for mode in ("rect", "sfr", "colorchecker", "uniformity", "snr", "none"):
         win.controller.set_roi_mode(mode)  # type: ignore[arg-type]
         app.processEvents()
 
@@ -57,7 +57,14 @@ def test_main_window_end_to_end_smoke(tmp_path: Path) -> None:
     assert p1.overridden is True
     assert p1.cx == 100.0 and p1.width == 22.0
 
-    # Compute all 6 metrics asynchronously and verify UI population
+    win.controller.set_roi_mode("snr")
+    win._on_snr_patch_edited(19, 80.0, 180.0, 20.0, 18.0)
+    assert win.controller.state.snr_roi is not None
+    p19 = win.controller.state.snr_roi.patches[0]
+    assert p19.overridden is True
+    assert p19.cx == 80.0 and p19.width == 20.0
+
+    # Compute all metrics asynchronously and verify UI population
     win.controller.compute_metrics_async()
     win.controller.tasks.wait_for_done(5000)
     app.processEvents()
@@ -67,8 +74,10 @@ def test_main_window_end_to_end_smoke(tmp_path: Path) -> None:
     assert "laplacian" in win.controller.state.metric_results
     assert "colorchecker" in win.controller.state.metric_results
     assert "uniformity" in win.controller.state.metric_results
+    assert "snr" in win.controller.state.metric_results
     assert win.metrics_panel.cc_table.rowCount() == 24
     assert win.metrics_panel.uni_table.rowCount() == 5
+    assert win.metrics_panel.snr_table.rowCount() == 6
     assert "%" in win.metrics_panel.lbl_uni_corner_avg.text()
     assert "%" in win.metrics_panel.lbl_uni_min_center.text()
 

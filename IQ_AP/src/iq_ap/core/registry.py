@@ -8,6 +8,7 @@ from iq_ap.core.metrics import (
     LaplacianSharpnessMetric,
     MTFSFRMetric,
     PSNRMetric,
+    SNRMetric,
     SSIMMetric,
     UniformityMetric,
 )
@@ -85,7 +86,7 @@ def create_default_operator_registry() -> OperatorRegistry:
 
 
 def create_default_metric_registry() -> MetricRegistry:
-    """Create a registry populated with all 6 built-in MVP IQ metrics."""
+    """Create a registry populated with all built-in IQ metrics."""
     reg = MetricRegistry()
     for metric in (
         PSNRMetric(),
@@ -94,6 +95,7 @@ def create_default_metric_registry() -> MetricRegistry:
         ColorCheckerMetric(),
         MTFSFRMetric(),
         UniformityMetric(),
+        SNRMetric(),
     ):
         reg.register(metric)
     return reg

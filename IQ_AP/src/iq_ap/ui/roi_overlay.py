@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
     QGraphicsSimpleTextItem,
 )
 
-from iq_ap.core.roi import ColorCheckerROI, PatchROI, RectROI, UniformityROI
+from iq_ap.core.roi import SNRROI, ColorCheckerROI, PatchROI, RectROI, UniformityROI
 
 
 def _create_red_hand_cursor() -> QCursor:
@@ -295,12 +295,16 @@ class ROIOverlayManager:
         on_colorchecker_changed: Callable[[ColorCheckerROI], None],
         on_patch_selected: Callable[[int], None],
         on_uniformity_changed: Callable[[UniformityROI], None] | None = None,
+        on_snr_changed: Callable[[SNRROI], None] | None = None,
+        on_snr_patch_selected: Callable[[int], None] | None = None,
     ) -> None:
         self.scene = scene
         self._on_rect_changed = on_rect_changed
         self._on_cc_changed = on_colorchecker_changed
         self._on_patch_selected = on_patch_selected
         self._on_uniformity_changed = on_uniformity_changed
+        self._on_snr_changed = on_snr_changed
+        self._on_snr_patch_selected = on_snr_patch_selected
 
         self._items: list[QGraphicsItem] = []
         self._rect_box: _DraggableRectBox | None = None
@@ -315,6 +319,12 @@ class ROIOverlayManager:
 
         self._u_roi: UniformityROI | None = None
 
+        self._snr_roi: SNRROI | None = None
+        self._snr_poly: QGraphicsPolygonItem | None = None
+        self._snr_handles: list[_DraggableCornerHandle] = []
+        self._snr_patch_items: list[_DraggablePatchItem] = []
+        self._selected_snr_patch_id: int = 19
+
     def clear(self) -> None:
         for item in self._items:
             if item.scene() is self.scene:
@@ -328,6 +338,10 @@ class ROIOverlayManager:
         self._cc_handles.clear()
         self._cc_patch_items.clear()
         self._u_roi = None
+        self._snr_roi = None
+        self._snr_poly = None
+        self._snr_handles.clear()
+        self._snr_patch_items.clear()
 
     def show_rect_roi(
         self, roi: RectROI, *, label: str = "ROI", color: QColor | None = None
@@ -495,3 +509,76 @@ class ROIOverlayManager:
         self._u_roi.set_zone_position(zone_name, x, y)
         if self._on_uniformity_changed is not None:
             self._on_uniformity_changed(self._u_roi)
+
+    def show_snr_roi(self, snr_roi: SNRROI, selected_patch_id: int = 19) -> None:
+        self.clear()
+        self._snr_roi = snr_roi
+        self._selected_snr_patch_id = selected_patch_id
+
+        poly = QGraphicsPolygonItem(QPolygonF([QPointF(x, y) for x, y in snr_roi.corners]))
+        poly.setPen(QPen(QColor(80, 220, 255), 2.0, Qt.PenStyle.DashLine))
+        poly.setZValue(20)
+        self.scene.addItem(poly)
+        self._items.append(poly)
+        self._snr_poly = poly
+
+        for patch in snr_roi.patches:
+            p_item = _DraggablePatchItem(
+                patch,
+                on_selected=self._handle_snr_patch_selected,
+                on_moved=self._handle_snr_patch_moved,
+            )
+            p_item.sync_from_patch(patch, selected=(patch.patch_id == selected_patch_id))
+            self.scene.addItem(p_item)
+            self._items.append(p_item)
+            self._snr_patch_items.append(p_item)
+
+        corner_colors = [
+            QColor(255, 70, 70),
+            QColor(70, 220, 70),
+            QColor(70, 140, 255),
+            QColor(255, 220, 70),
+        ]
+        for idx, (cx, cy) in enumerate(snr_roi.corners):
+            h = _DraggableCornerHandle(
+                idx, cx, cy, self._handle_snr_corner_moved, radius=7.0, color=corner_colors[idx]
+            )
+            self.scene.addItem(h)
+            self._items.append(h)
+            self._snr_handles.append(h)
+
+    def refresh_snr_patches(self, selected_patch_id: int | None = None) -> None:
+        if self._snr_roi is None:
+            return
+        if selected_patch_id is not None:
+            self._selected_snr_patch_id = selected_patch_id
+        if self._snr_poly is not None:
+            self._snr_poly.setPolygon(QPolygonF([QPointF(x, y) for x, y in self._snr_roi.corners]))
+        for item, patch in zip(self._snr_patch_items, self._snr_roi.patches, strict=True):
+            item.sync_from_patch(patch, selected=(patch.patch_id == self._selected_snr_patch_id))
+
+    def _handle_snr_corner_moved(self, index: int, x: float, y: float) -> None:
+        if self._snr_roi is None:
+            return
+        self._snr_roi.corners[index] = (x, y)
+        self._snr_roi.recompute_patches(respect_overrides=True)
+        self.refresh_snr_patches()
+        if self._on_snr_changed is not None:
+            self._on_snr_changed(self._snr_roi)
+
+    def _handle_snr_patch_selected(self, patch_id: int) -> None:
+        self._selected_snr_patch_id = patch_id
+        self.refresh_snr_patches(selected_patch_id=patch_id)
+        if self._on_snr_patch_selected is not None:
+            self._on_snr_patch_selected(patch_id)
+
+    def _handle_snr_patch_moved(self, patch_id: int, cx: float, cy: float) -> None:
+        if self._snr_roi is None:
+            return
+        self._snr_roi.set_patch(patch_id, cx=cx, cy=cy)
+        self._selected_snr_patch_id = patch_id
+        self.refresh_snr_patches(selected_patch_id=patch_id)
+        if self._on_snr_changed is not None:
+            self._on_snr_changed(self._snr_roi)
+        if self._on_snr_patch_selected is not None:
+            self._on_snr_patch_selected(patch_id)

@@ -15,6 +15,7 @@ from iq_ap.core.metrics import (
     LaplacianSharpnessMetric,
     MTFSFRMetric,
     PSNRMetric,
+    SNRMetric,
     SSIMMetric,
     UniformityMetric,
     compute_histogram,
@@ -26,7 +27,7 @@ from iq_ap.core.registry import (
     create_default_metric_registry,
     create_default_operator_registry,
 )
-from iq_ap.core.roi import ColorCheckerROI, RectROI, UniformityROI
+from iq_ap.core.roi import SNRROI, ColorCheckerROI, RectROI, UniformityROI
 from iq_ap.io.image_saver import save_image
 from iq_ap.io.loaders import LoaderRegistry, create_default_loader_registry
 from iq_ap.io.preset_io import load_preset, save_preset
@@ -206,6 +207,9 @@ class AppController(QObject):
         if refresh_overlay:
             self.roi_changed.emit(self.state.roi_mode)
 
+    def update_snr_roi(self, snr_roi: SNRROI) -> None:
+        self.state.snr_roi = snr_roi
+
     def schedule_pipeline(self, *, use_proxy: bool = False) -> None:
         if self.state.source_image is None:
             return
@@ -252,9 +256,11 @@ class AppController(QObject):
         sfr_roi = self.state.sfr_roi
         cc_roi = self.state.colorchecker_roi
         u_roi = self.state.uniformity_roi
+        snr_roi = self.state.snr_roi
         token = f"img_{self._image_counter}_full"
         selected = set(
-            metric_ids or ["psnr", "ssim", "laplacian", "colorchecker", "mtf_sfr", "uniformity"]
+            metric_ids
+            or ["psnr", "ssim", "laplacian", "colorchecker", "mtf_sfr", "uniformity", "snr"]
         )
 
         self.status_message.emit("正在於原始解析度計算 IQ 量化指標...")
@@ -282,6 +288,8 @@ class AppController(QObject):
                     )
             if "uniformity" in selected:
                 results["uniformity"] = UniformityMetric().compute(full_out, roi=u_roi)
+            if "snr" in selected:
+                results["snr"] = SNRMetric().compute(full_out, roi=snr_roi)
 
             return full_out, results
 

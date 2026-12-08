@@ -20,12 +20,13 @@ from iq_ap.core.metrics import (
     LaplacianSharpnessMetric,
     MTFSFRMetric,
     PSNRMetric,
+    SNRMetric,
     SSIMMetric,
     UniformityMetric,
     compute_histogram,
     convert_sfr_frequency,
 )
-from iq_ap.core.roi import RectROI, UniformityROI
+from iq_ap.core.roi import SNRROI, RectROI, UniformityROI
 
 
 def test_psnr_and_ssim_identical_and_degraded() -> None:
@@ -155,3 +156,38 @@ def test_histogram_stats() -> None:
     assert h["R"].shape == (256,)
     assert h["Y"].shape == (256,)
     assert 0.3 < float(h["mean_luma"]) < 0.7
+
+
+def test_snr_metric_gray_patches_and_override() -> None:
+    chart, cc_roi = make_colorchecker_chart(360, 240)
+    rng = np.random.default_rng(123)
+    noisy_data = np.clip(chart.data + rng.normal(0.0, 0.015, chart.shape).astype(np.float32), 0.0, 1.0)
+    noisy_chart = chart.clone(data=noisy_data)
+
+    # Align SNRROI to Row 4 (#19-#24) of the synthetic ColorChecker
+    tl_x, tl_y = cc_roi.corners[0]
+    tr_x, tr_y = cc_roi.corners[1]
+    br_x, br_y = cc_roi.corners[2]
+    bl_x, bl_y = cc_roi.corners[3]
+    row4_tl = (tl_x + 0.75 * (bl_x - tl_x), tl_y + 0.75 * (bl_y - tl_y))
+    row4_tr = (tr_x + 0.75 * (br_x - tr_x), tr_y + 0.75 * (br_y - tr_y))
+    snr_roi = SNRROI(corners=[row4_tl, row4_tr, (br_x, br_y), (bl_x, bl_y)])
+
+    res = SNRMetric().compute(noisy_chart, roi=snr_roi)
+    assert len(res.tables["patches"]) == 6
+    assert [r["patch_id"] for r in res.tables["patches"]] == [19, 20, 21, 22, 23, 24]
+    for ch in ("r_snr", "g_snr", "b_snr", "y_snr"):
+        zones, vals = res.curves[ch]
+        assert zones == [1, 2, 3, 4, 5, 6]
+        assert len(vals) == 6
+        # Brighter patch (#19 White, Zone 1) should have higher SNR than darker patch (#24 Black, Zone 6)
+        assert vals[0] > vals[5]
+    assert res.summary["snr_bw_y_db"] > 10.0
+
+    # Test single patch override (#19)
+    snr_roi.set_patch(19, cx=100.0, cy=200.0, width=18.0, height=18.0)
+    assert snr_roi.patches[0].overridden is True
+    snr_roi.recompute_patches(respect_overrides=True)
+    assert snr_roi.patches[0].cx == 100.0 and snr_roi.patches[0].width == 18.0
+    snr_roi.reset_patch_overrides()
+    assert snr_roi.patches[0].overridden is False

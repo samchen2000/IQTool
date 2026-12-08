@@ -12,9 +12,9 @@ import numpy as np
 from iq_ap.core.image_buffer import ImageBuffer
 from iq_ap.core.metrics.base import MetricResult
 from iq_ap.core.pipeline import PipelineConfig
-from iq_ap.core.roi import ColorCheckerROI, RectROI, UniformityROI
+from iq_ap.core.roi import SNRROI, ColorCheckerROI, RectROI, UniformityROI
 
-ROIMode = Literal["none", "rect", "sfr", "colorchecker", "uniformity"]
+ROIMode = Literal["none", "rect", "sfr", "colorchecker", "uniformity", "snr"]
 
 
 def build_preview_proxy(image: ImageBuffer, max_edge: int = 1600) -> ImageBuffer:
@@ -52,6 +52,7 @@ class AppState:
     sfr_roi: RectROI | None = None
     colorchecker_roi: ColorCheckerROI | None = None
     uniformity_roi: UniformityROI = field(default_factory=UniformityROI)
+    snr_roi: SNRROI | None = None
 
     metric_results: dict[str, MetricResult] = field(default_factory=dict)
 
@@ -87,3 +88,4 @@ class AppState:
         self.sfr_roi = RectROI(w * 0.35, h * 0.35, w * 0.3, h * 0.3)
         self.colorchecker_roi = ColorCheckerROI.from_image_bounds(w, h)
         self.uniformity_roi = UniformityROI(box_ratio=1.0 / 6.0, margin_ratio=0.05)
+        self.snr_roi = SNRROI.from_image_bounds(w, h)

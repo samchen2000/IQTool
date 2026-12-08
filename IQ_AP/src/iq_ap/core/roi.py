@@ -173,6 +173,122 @@ class ColorCheckerROI:
 
 
 @dataclass
+class SNRROI:
+    """Manual 4-corner alignment + 6 independently editable PatchROIs for ColorChecker #19-#24 (Row 4).
+
+    Corners order: [Top-Left, Top-Right, Bottom-Right, Bottom-Left] in image pixels.
+    Patches have `patch_id` 19..24 corresponding to Zones 1..6 (White -> Black).
+    """
+
+    corners: list[tuple[float, float]]
+    default_patch_scale: float = 0.5
+    patches: list[PatchROI] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if len(self.corners) != 4:
+            raise ValueError("SNRROI requires exactly 4 corner points [TL, TR, BR, BL].")
+        if len(self.patches) != 6:
+            self.recompute_patches(respect_overrides=False)
+
+    @classmethod
+    def from_image_bounds(
+        cls,
+        img_w: int,
+        img_h: int,
+        margin: float = 0.15,
+        default_patch_scale: float = 0.5,
+    ) -> SNRROI:
+        """Create a default 6x1 Row-4 grayscale strip ROI in the lower area of the image."""
+        x0 = img_w * margin
+        x1 = img_w * (1.0 - margin)
+        y0 = img_h * 0.65
+        y1 = img_h * 0.85
+        return cls(
+            corners=[(x0, y0), (x1, y0), (x1, y1), (x0, y1)],
+            default_patch_scale=default_patch_scale,
+        )
+
+    def recompute_patches(self, respect_overrides: bool = True) -> list[PatchROI]:
+        """Project a 6x1 grayscale patch strip via homography from the 4 corners."""
+        src = np.array(
+            [[0.0, 0.0], [6.0, 0.0], [6.0, 1.0], [0.0, 1.0]],
+            dtype=np.float32,
+        )
+        dst = np.array(self.corners, dtype=np.float32)
+        H = cv2.getPerspectiveTransform(src, dst)
+
+        existing_by_id = {p.patch_id: p for p in self.patches}
+        scale = float(np.clip(self.default_patch_scale, 0.1, 0.95))
+        half = 0.5 * scale
+
+        updated: list[PatchROI] = []
+        for col in range(6):
+            patch_id = 19 + col
+            prev = existing_by_id.get(patch_id)
+            if respect_overrides and prev is not None and prev.overridden:
+                updated.append(prev)
+                continue
+
+            gx = col + 0.5
+            gy = 0.5
+            sample_pts = np.array(
+                [
+                    [[gx, gy]],
+                    [[gx - half, gy]],
+                    [[gx + half, gy]],
+                    [[gx, gy - half]],
+                    [[gx, gy + half]],
+                ],
+                dtype=np.float32,
+            )
+            proj = cv2.perspectiveTransform(sample_pts, H)[:, 0, :]
+            cx, cy = float(proj[0, 0]), float(proj[0, 1])
+            w = float(np.linalg.norm(proj[2] - proj[1]))
+            h = float(np.linalg.norm(proj[4] - proj[3]))
+            updated.append(
+                PatchROI(
+                    patch_id=patch_id,
+                    cx=cx,
+                    cy=cy,
+                    width=max(2.0, w),
+                    height=max(2.0, h),
+                    overridden=False,
+                )
+            )
+
+        self.patches = updated
+        return self.patches
+
+    def set_patch(
+        self,
+        patch_id: int,
+        *,
+        cx: float | None = None,
+        cy: float | None = None,
+        width: float | None = None,
+        height: float | None = None,
+    ) -> PatchROI:
+        """Individually customize one of the 6 grayscale patches (#19..#24)."""
+        if not (19 <= patch_id <= 24):
+            raise ValueError(f"SNR patch_id must be in 19..24, got {patch_id}")
+        patch = self.patches[patch_id - 19]
+        if cx is not None:
+            patch.cx = float(cx)
+        if cy is not None:
+            patch.cy = float(cy)
+        if width is not None:
+            patch.width = max(1.0, float(width))
+        if height is not None:
+            patch.height = max(1.0, float(height))
+        patch.overridden = True
+        return patch
+
+    def reset_patch_overrides(self) -> list[PatchROI]:
+        """Clear all per-patch overrides and recompute all 6 patches from the 4 corners."""
+        return self.recompute_patches(respect_overrides=False)
+
+
+@dataclass
 class UniformityZoneROI:
     """Single sampling zone for 5-zone Uniformity analysis."""
 

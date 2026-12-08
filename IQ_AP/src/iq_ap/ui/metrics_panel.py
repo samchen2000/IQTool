@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 
 from iq_ap.core.metrics.base import MetricResult
 from iq_ap.core.metrics.mtf_sfr import FrequencyUnit, convert_sfr_frequency
-from iq_ap.core.roi import ColorCheckerROI, PatchROI, UniformityROI
+from iq_ap.core.roi import SNRROI, ColorCheckerROI, PatchROI, UniformityROI
 
 pg.setConfigOptions(antialias=True)
 
@@ -41,13 +41,18 @@ class MetricsPanel(QWidget):
     cc_patch_selected = Signal(int)  # patch_id 1..24
     cc_reset_overrides_requested = Signal()
     uniformity_roi_edited = Signal(object)  # UniformityROI
+    snr_patch_edited = Signal(int, float, float, float, float)  # patch_id 19..24, cx, cy, w, h
+    snr_patch_selected = Signal(int)  # patch_id 19..24
+    snr_reset_overrides_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._last_sfr_result: MetricResult | None = None
         self._cc_roi: ColorCheckerROI | None = None
+        self._snr_roi: SNRROI | None = None
         self._suppress_cc = False
         self._suppress_uni = False
+        self._suppress_snr = False
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
@@ -71,6 +76,7 @@ class MetricsPanel(QWidget):
         self._build_colorchecker_tab()
         self._build_mtf_tab()
         self._build_uniformity_tab()
+        self._build_snr_tab()
 
         self.btn_compute.clicked.connect(self.compute_requested.emit)
         self.btn_export.clicked.connect(self.export_report_requested.emit)
@@ -265,6 +271,115 @@ class MetricsPanel(QWidget):
 
         self.tabs.addTab(tab, "Uniformity 5區")
 
+    # ---- Tab 5: SNR (ColorChecker #19-#24: R-SNR, G-SNR, B-SNR, Y-SNR) ----
+    def _build_snr_tab(self) -> None:
+        tab = QWidget()
+        v = QVBoxLayout(tab)
+
+        self.lbl_snr_summary = QLabel("尚未計算 SNR 指標（#19~#24 灰階色塊）")
+        self.lbl_snr_summary.setWordWrap(True)
+        v.addWidget(self.lbl_snr_summary)
+
+        self.snr_plot = pg.PlotWidget(title="Pixel SNR (dB): R, G, B, Y (Luminance; gray)")
+        self.snr_plot.setBackground("#1e2024")
+        self.snr_plot.setMinimumHeight(210)
+        self.snr_plot.showGrid(x=True, y=True, alpha=0.3)
+        self.snr_plot.setLabel("left", "SNR (dB) (20*log10(S/N))")
+        self.snr_plot.setLabel("bottom", "Zone (Row 4; Z4 is middle gray)")
+        self.snr_plot.setXRange(0.7, 6.3)
+        self.snr_plot.getAxis("bottom").setTicks(
+            [[(i, str(i)) for i in range(1, 7)]]
+        )
+        self.snr_plot.addLegend(offset=(10, 10))
+        self._snr_curve_r = self.snr_plot.plot(
+            name="R-SNR",
+            pen=pg.mkPen("#ff3333", width=2.2, style=Qt.PenStyle.DotLine),
+            symbol="d",
+            symbolSize=9,
+            symbolPen=pg.mkPen("#ff3333", width=1.5),
+            symbolBrush=pg.mkBrush("#ff3333"),
+        )
+        self._snr_curve_g = self.snr_plot.plot(
+            name="G-SNR",
+            pen=pg.mkPen("#00dd33", width=2.2, style=Qt.PenStyle.DotLine),
+            symbol="d",
+            symbolSize=9,
+            symbolPen=pg.mkPen("#00dd33", width=1.5),
+            symbolBrush=pg.mkBrush("#00dd33"),
+        )
+        self._snr_curve_b = self.snr_plot.plot(
+            name="B-SNR",
+            pen=pg.mkPen("#3388ff", width=2.2, style=Qt.PenStyle.DotLine),
+            symbol="d",
+            symbolSize=9,
+            symbolPen=pg.mkPen("#3388ff", width=1.5),
+            symbolBrush=pg.mkBrush("#3388ff"),
+        )
+        self._snr_curve_y = self.snr_plot.plot(
+            name="Y-SNR",
+            pen=pg.mkPen("#b8bec8", width=2.2, style=Qt.PenStyle.DotLine),
+            symbol="d",
+            symbolSize=9,
+            symbolPen=pg.mkPen("#b8bec8", width=1.5),
+            symbolBrush=pg.mkBrush("#808690"),
+        )
+        v.addWidget(self.snr_plot)
+
+        editor_box = QGroupBox("單一灰階色塊 ROI 位置與大小微調 (Patch #19~#24)")
+        grid = QFormLayout(editor_box)
+
+        self.spin_snr_patch_id = QSpinBox()
+        self.spin_snr_patch_id.setRange(19, 24)
+        self.spin_snr_patch_id.valueChanged.connect(self._on_snr_patch_id_changed)
+
+        pos_row = QHBoxLayout()
+        self.spin_snr_cx = QDoubleSpinBox()
+        self.spin_snr_cx.setRange(0.0, 20000.0)
+        self.spin_snr_cx.setDecimals(1)
+        self.spin_snr_cy = QDoubleSpinBox()
+        self.spin_snr_cy.setRange(0.0, 20000.0)
+        self.spin_snr_cy.setDecimals(1)
+        pos_row.addWidget(QLabel("X:"))
+        pos_row.addWidget(self.spin_snr_cx)
+        pos_row.addWidget(QLabel("Y:"))
+        pos_row.addWidget(self.spin_snr_cy)
+
+        size_row = QHBoxLayout()
+        self.spin_snr_w = QDoubleSpinBox()
+        self.spin_snr_w.setRange(2.0, 5000.0)
+        self.spin_snr_w.setDecimals(1)
+        self.spin_snr_h = QDoubleSpinBox()
+        self.spin_snr_h.setRange(2.0, 5000.0)
+        self.spin_snr_h.setDecimals(1)
+        size_row.addWidget(QLabel("寬 W:"))
+        size_row.addWidget(self.spin_snr_w)
+        size_row.addWidget(QLabel("高 H:"))
+        size_row.addWidget(self.spin_snr_h)
+
+        btn_row = QHBoxLayout()
+        self.btn_apply_snr_patch = QPushButton("套用至此色塊")
+        self.btn_reset_snr_patches = QPushButton("重置 6 區依四角點對齊")
+        btn_row.addWidget(self.btn_apply_snr_patch)
+        btn_row.addWidget(self.btn_reset_snr_patches)
+
+        grid.addRow("色塊編號：", self.spin_snr_patch_id)
+        grid.addRow("中心位置：", pos_row)
+        grid.addRow("框選大小：", size_row)
+        grid.addRow(btn_row)
+        v.addWidget(editor_box)
+
+        self.btn_apply_snr_patch.clicked.connect(self._emit_snr_patch_edit)
+        self.btn_reset_snr_patches.clicked.connect(self.snr_reset_overrides_requested.emit)
+
+        self.snr_table = QTableWidget(0, 7)
+        self.snr_table.setHorizontalHeaderLabels(
+            ["Zone", "#", "名稱", "R-SNR", "G-SNR", "B-SNR", "Y-SNR"]
+        )
+        self.snr_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        v.addWidget(self.snr_table, stretch=1)
+
+        self.tabs.addTab(tab, "SNR")
+
     # ---- Public Update Methods ----
     def update_histogram(self, hist: dict[str, Any]) -> None:
         xs = np.arange(len(hist["Y"]), dtype=np.float32)
@@ -319,6 +434,40 @@ class MetricsPanel(QWidget):
                 box_ratio=self.spin_uni_box.value(),
                 margin_ratio=self.spin_uni_margin.value(),
             )
+        )
+
+    def sync_snr_roi(
+        self, snr_roi: SNRROI | None, selected_patch_id: int | None = None
+    ) -> None:
+        self._snr_roi = snr_roi
+        if snr_roi is None:
+            return
+        pid = selected_patch_id if selected_patch_id is not None else self.spin_snr_patch_id.value()
+        pid = max(19, min(24, pid))
+        self._populate_snr_spinboxes(snr_roi.patches[pid - 19])
+
+    def _populate_snr_spinboxes(self, patch: PatchROI) -> None:
+        self._suppress_snr = True
+        self.spin_snr_patch_id.setValue(patch.patch_id)
+        self.spin_snr_cx.setValue(patch.cx)
+        self.spin_snr_cy.setValue(patch.cy)
+        self.spin_snr_w.setValue(patch.width)
+        self.spin_snr_h.setValue(patch.height)
+        self._suppress_snr = False
+
+    def _on_snr_patch_id_changed(self, pid: int) -> None:
+        if self._suppress_snr or self._snr_roi is None:
+            return
+        self._populate_snr_spinboxes(self._snr_roi.patches[pid - 19])
+        self.snr_patch_selected.emit(pid)
+
+    def _emit_snr_patch_edit(self) -> None:
+        self.snr_patch_edited.emit(
+            self.spin_snr_patch_id.value(),
+            self.spin_snr_cx.value(),
+            self.spin_snr_cy.value(),
+            self.spin_snr_w.value(),
+            self.spin_snr_h.value(),
         )
 
     def update_metrics(self, results: dict[str, MetricResult]) -> None:
@@ -382,6 +531,43 @@ class MetricsPanel(QWidget):
                 ]
                 for c_idx, text in enumerate(vals):
                     self.uni_table.setItem(r_idx, c_idx, QTableWidgetItem(text))
+
+        if "snr" in results:
+            snr = results["snr"]
+            s = snr.summary
+            total_px = int(snr.metadata.get("total_pixels", s.get("total_pixels", 0)))
+            self.lbl_snr_summary.setText(
+                f"(20*log10(pixel Si/Ni); patch i) | "
+                f"SNR_BW (dB; RGBY) = {s['snr_bw_r_db']:.1f}  {s['snr_bw_g_db']:.1f}  "
+                f"{s['snr_bw_b_db']:.1f}  {s['snr_bw_y_db']:.1f}"
+            )
+            self.snr_plot.setLabel(
+                "bottom", f"Zone (Row 4; Z4 is middle gray; {total_px} pixels total)"
+            )
+            zr, vr = snr.curves.get("r_snr", ([], []))
+            zg, vg = snr.curves.get("g_snr", ([], []))
+            zb, vb = snr.curves.get("b_snr", ([], []))
+            zy, vy = snr.curves.get("y_snr", ([], []))
+            self._snr_curve_r.setData(zr, vr)
+            self._snr_curve_g.setData(zg, vg)
+            self._snr_curve_b.setData(zb, vb)
+            self._snr_curve_y.setData(zy, vy)
+
+            rows = snr.tables.get("patches", [])
+            self.snr_table.setRowCount(len(rows))
+            for r_idx, row in enumerate(rows):
+                pid_str = f"#{row['patch_id']}*" if row.get("overridden") else f"#{row['patch_id']}"
+                vals = [
+                    str(row["zone"]),
+                    pid_str,
+                    str(row["name"]),
+                    f"{row['r_snr_db']:.2f}",
+                    f"{row['g_snr_db']:.2f}",
+                    f"{row['b_snr_db']:.2f}",
+                    f"{row['y_snr_db']:.2f}",
+                ]
+                for c_idx, text in enumerate(vals):
+                    self.snr_table.setItem(r_idx, c_idx, QTableWidgetItem(text))
 
     def _refresh_sfr_display(self) -> None:
         res = self._last_sfr_result

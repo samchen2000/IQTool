@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from iq_ap.core.image_buffer import ImageBuffer
-from iq_ap.core.roi import ColorCheckerROI, RectROI, UniformityROI
+from iq_ap.core.roi import SNRROI, ColorCheckerROI, RectROI, UniformityROI
 from iq_ap.ui.roi_overlay import ROIOverlayManager
 
 
@@ -33,6 +33,8 @@ class ImageViewer(QGraphicsView):
     colorchecker_roi_changed = Signal(object)  # ColorCheckerROI
     colorchecker_patch_selected = Signal(int)  # patch_id 1..24
     uniformity_roi_changed = Signal(object)  # UniformityROI
+    snr_roi_changed = Signal(object)  # SNRROI
+    snr_patch_selected = Signal(int)  # patch_id 19..24
 
     def __init__(self, parent: object = None) -> None:
         super().__init__(parent)  # type: ignore[arg-type]
@@ -68,6 +70,8 @@ class ImageViewer(QGraphicsView):
             on_colorchecker_changed=lambda c: self.colorchecker_roi_changed.emit(c),
             on_patch_selected=lambda pid: self.colorchecker_patch_selected.emit(pid),
             on_uniformity_changed=lambda u: self.uniformity_roi_changed.emit(u),
+            on_snr_changed=lambda s: self.snr_roi_changed.emit(s),
+            on_snr_patch_selected=lambda pid: self.snr_patch_selected.emit(pid),
         )
 
     def set_images(
@@ -145,6 +149,9 @@ class ImageViewer(QGraphicsView):
 
     def show_uniformity_roi(self, u_roi: UniformityROI, img_w: int, img_h: int) -> None:
         self.roi_manager.show_uniformity_roi(u_roi, img_w, img_h)
+
+    def show_snr_roi(self, snr_roi: SNRROI, selected_patch_id: int = 19) -> None:
+        self.roi_manager.show_snr_roi(snr_roi, selected_patch_id=selected_patch_id)
 
     def clear_rois(self) -> None:
         self.roi_manager.clear()

@@ -26,7 +26,7 @@ from iq_ap.app.controller import AppController
 from iq_ap.app.state import ROIMode
 from iq_ap.core.image_buffer import ImageBuffer
 from iq_ap.core.pipeline import PipelineConfig
-from iq_ap.core.roi import ColorCheckerROI, RectROI
+from iq_ap.core.roi import SNRROI, ColorCheckerROI, RectROI
 from iq_ap.ui.help_dialog import HelpDialog
 from iq_ap.ui.image_viewer import ImageViewer
 from iq_ap.ui.metrics_panel import MetricsPanel
@@ -148,6 +148,7 @@ class MainWindow(QMainWindow):
                 "MTF (SFR) 斜邊框",
                 "ColorChecker 24色卡",
                 "Uniformity 5區",
+                "SNR (ColorChecker #19~#24)",
             ]
         )
         self.combo_roi.currentIndexChanged.connect(self._on_roi_combo_changed)
@@ -223,6 +224,12 @@ class MainWindow(QMainWindow):
         self.viewer.uniformity_roi_changed.connect(
             lambda u: ctrl.update_uniformity_roi(u, refresh_overlay=False)
         )
+        self.viewer.snr_roi_changed.connect(self._on_viewer_snr_changed)
+        self.viewer.snr_patch_selected.connect(
+            lambda pid: self.metrics_panel.sync_snr_roi(
+                ctrl.state.snr_roi, selected_patch_id=pid
+            )
+        )
 
         # MetricsPanel -> Controller / Viewer
         self.metrics_panel.compute_requested.connect(ctrl.compute_metrics_async)
@@ -233,6 +240,11 @@ class MainWindow(QMainWindow):
         )
         self.metrics_panel.cc_reset_overrides_requested.connect(self._on_cc_reset_overrides)
         self.metrics_panel.uniformity_roi_edited.connect(ctrl.update_uniformity_roi)
+        self.metrics_panel.snr_patch_edited.connect(self._on_snr_patch_edited)
+        self.metrics_panel.snr_patch_selected.connect(
+            lambda pid: self.viewer.roi_manager.refresh_snr_patches(selected_patch_id=pid)
+        )
+        self.metrics_panel.snr_reset_overrides_requested.connect(self._on_snr_reset_overrides)
 
         # Folder list click
         self.folder_list.currentRowChanged.connect(self._on_folder_item_selected)
@@ -298,6 +310,7 @@ class MainWindow(QMainWindow):
     def _on_image_loaded(self, img: ImageBuffer) -> None:
         self.viewer.set_images(img, img, reset_view=True)
         self.metrics_panel.sync_colorchecker_roi(self.controller.state.colorchecker_roi)
+        self.metrics_panel.sync_snr_roi(self.controller.state.snr_roi)
 
     def _on_preview_ready(self, src: ImageBuffer, processed: ImageBuffer) -> None:
         self.viewer.set_images(src, processed, reset_view=False)
@@ -323,7 +336,7 @@ class MainWindow(QMainWindow):
         self.viewer.set_compare_mode(mode)
 
     def _on_roi_combo_changed(self, idx: int) -> None:
-        modes: tuple[ROIMode, ...] = ("none", "rect", "sfr", "colorchecker", "uniformity")
+        modes: tuple[ROIMode, ...] = ("none", "rect", "sfr", "colorchecker", "uniformity", "snr")
         mode = modes[idx] if 0 <= idx < len(modes) else "none"
         self.controller.set_roi_mode(mode)
 
@@ -345,6 +358,9 @@ class MainWindow(QMainWindow):
             self.viewer.show_uniformity_roi(
                 st.uniformity_roi, st.source_image.width, st.source_image.height
             )
+        elif mode == "snr" and st.snr_roi is not None:
+            self.viewer.show_snr_roi(st.snr_roi)
+            self.metrics_panel.sync_snr_roi(st.snr_roi)
 
     def _on_viewer_rect_changed(self, roi: RectROI) -> None:
         if self.controller.state.roi_mode == "sfr":
@@ -376,6 +392,31 @@ class MainWindow(QMainWindow):
         self.viewer.roi_manager.refresh_colorchecker_patches()
         self.metrics_panel.sync_colorchecker_roi(cc)
         self.statusBar().showMessage("已重置全部 24 色塊回四角點對齊網格")
+
+    def _on_viewer_snr_changed(self, snr_roi: SNRROI) -> None:
+        self.controller.update_snr_roi(snr_roi)
+        self.metrics_panel.sync_snr_roi(snr_roi)
+
+    def _on_snr_patch_edited(
+        self, patch_id: int, cx: float, cy: float, width: float, height: float
+    ) -> None:
+        snr = self.controller.state.snr_roi
+        if snr is None:
+            return
+        snr.set_patch(patch_id, cx=cx, cy=cy, width=width, height=height)
+        self.viewer.roi_manager.refresh_snr_patches(selected_patch_id=patch_id)
+        self.statusBar().showMessage(
+            f"已更新 SNR 灰階色塊 #{patch_id}：中心=({cx:.1f}, {cy:.1f}), 大小={width:.1f}x{height:.1f}"
+        )
+
+    def _on_snr_reset_overrides(self) -> None:
+        snr = self.controller.state.snr_roi
+        if snr is None:
+            return
+        snr.reset_patch_overrides()
+        self.viewer.roi_manager.refresh_snr_patches()
+        self.metrics_panel.sync_snr_roi(snr)
+        self.statusBar().showMessage("已重置 SNR 6 個灰階色塊回四角點對齊網格")
 
     def _on_folder_loaded(self, files: list[Path]) -> None:
         self.folder_list.blockSignals(True)
