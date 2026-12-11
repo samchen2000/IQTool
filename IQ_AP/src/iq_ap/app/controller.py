@@ -12,6 +12,7 @@ from iq_ap.app.worker import AsyncTaskManager
 from iq_ap.core.image_buffer import ImageBuffer
 from iq_ap.core.metrics import (
     ColorCheckerMetric,
+    DistortionMetric,
     LaplacianSharpnessMetric,
     MTFSFRMetric,
     PSNRMetric,
@@ -27,7 +28,14 @@ from iq_ap.core.registry import (
     create_default_metric_registry,
     create_default_operator_registry,
 )
-from iq_ap.core.roi import SNRROI, ColorCheckerROI, RectROI, UniformityROI
+from iq_ap.core.roi import (
+    SNRROI,
+    ColorCheckerROI,
+    DistortionChartType,
+    DistortionROI,
+    RectROI,
+    UniformityROI,
+)
 from iq_ap.io.image_saver import save_image
 from iq_ap.io.loaders import LoaderRegistry, create_default_loader_registry
 from iq_ap.io.preset_io import load_preset, save_preset
@@ -210,6 +218,14 @@ class AppController(QObject):
     def update_snr_roi(self, snr_roi: SNRROI) -> None:
         self.state.snr_roi = snr_roi
 
+    def update_distortion_roi(self, distortion_roi: DistortionROI) -> None:
+        self.state.distortion_roi = distortion_roi
+
+    def set_distortion_chart_type(self, chart_type: DistortionChartType) -> None:
+        self.state.distortion_chart_type = chart_type
+        if self.state.distortion_roi is not None:
+            self.state.distortion_roi.chart_type = chart_type
+
     def schedule_pipeline(self, *, use_proxy: bool = False) -> None:
         if self.state.source_image is None:
             return
@@ -257,10 +273,21 @@ class AppController(QObject):
         cc_roi = self.state.colorchecker_roi
         u_roi = self.state.uniformity_roi
         snr_roi = self.state.snr_roi
+        distortion_roi = self.state.distortion_roi
+        distortion_chart_type = self.state.distortion_chart_type
         token = f"img_{self._image_counter}_full"
         selected = set(
             metric_ids
-            or ["psnr", "ssim", "laplacian", "colorchecker", "mtf_sfr", "uniformity", "snr"]
+            or [
+                "psnr",
+                "ssim",
+                "laplacian",
+                "colorchecker",
+                "mtf_sfr",
+                "uniformity",
+                "snr",
+                "distortion",
+            ]
         )
 
         self.status_message.emit("正在於原始解析度計算 IQ 量化指標...")
@@ -290,6 +317,19 @@ class AppController(QObject):
                 results["uniformity"] = UniformityMetric().compute(full_out, roi=u_roi)
             if "snr" in selected:
                 results["snr"] = SNRMetric().compute(full_out, roi=snr_roi)
+            if "distortion" in selected:
+                try:
+                    results["distortion"] = DistortionMetric().compute(
+                        full_out,
+                        roi=distortion_roi,
+                        options={"chart_type": distortion_chart_type},
+                    )
+                except ValueError as exc:
+                    results["distortion"] = MetricResult(
+                        metric_id="distortion",
+                        display_name="Distortion (%) 鏡頭畸變分析",
+                        metadata={"error": str(exc), "chart_type": distortion_chart_type},
+                    )
 
             return full_out, results
 

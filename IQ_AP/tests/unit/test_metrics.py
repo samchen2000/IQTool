@@ -191,3 +191,87 @@ def test_snr_metric_gray_patches_and_override() -> None:
     assert snr_roi.patches[0].cx == 100.0 and snr_roi.patches[0].width == 18.0
     snr_roi.reset_patch_overrides()
     assert snr_roi.patches[0].overridden is False
+
+
+def _make_dot_grid_chart(width: int = 360, height: int = 270) -> ImageBuffer:
+    import cv2
+
+    canvas = np.full((height, width, 3), 240, dtype=np.uint8)
+    for gy in range(45, height - 30, 36):
+        for gx in range(45, width - 30, 36):
+            cv2.circle(canvas, (gx, gy), 7, (20, 20, 20), -1, lineType=cv2.LINE_AA)
+    return ImageBuffer(data=(canvas.astype(np.float32) / 255.0))
+
+
+def _make_line_grid_chart(width: int = 360, height: int = 270) -> ImageBuffer:
+    import cv2
+
+    canvas = np.full((height, width, 3), 245, dtype=np.uint8)
+    for gy in range(40, height - 20, 38):
+        cv2.line(canvas, (20, gy), (width - 20, gy), (20, 20, 20), 2)
+    for gx in range(40, width - 20, 38):
+        cv2.line(canvas, (gx, 20), (gx, height - 20), (20, 20, 20), 2)
+    return ImageBuffer(data=(canvas.astype(np.float32) / 255.0))
+
+
+def test_distortion_roi_locks_aspect_ratio_on_all_corners() -> None:
+    from iq_ap.core.roi import DistortionROI
+
+    d_roi = DistortionROI.from_image_bounds(800, 600, margin=0.1)
+    init_ratio = d_roi.aspect_ratio
+    assert np.isclose(init_ratio, 4.0 / 3.0, atol=1e-6)
+
+    for corner_idx, (tx, ty) in [
+        (0, (120.0, 150.0)),
+        (1, (650.0, 120.0)),
+        (2, (700.0, 480.0)),
+        (3, (140.0, 500.0)),
+    ]:
+        r = d_roi.resize_from_corner(corner_idx, tx, ty)
+        assert np.isclose(r.width / r.height, init_ratio, atol=1e-4)
+
+
+def test_distortion_metric_supports_three_chart_types_and_detects_barrel() -> None:
+    from iq_ap.core.metrics import DistortionMetric
+    from iq_ap.core.operators import DistortionOperator
+    from iq_ap.core.roi import DistortionROI
+
+    metric = DistortionMetric()
+
+    # 1. Undistorted Checkerboard (~0% distortion)
+    cb = make_checkerboard(360, 270, tile=30)
+    res_cb = metric.compute(
+        cb,
+        roi=DistortionROI.from_image_bounds(360, 270, margin=0.05, chart_type="checkerboard"),
+    )
+    assert abs(res_cb.summary["max_optical_distortion_pct"]) < 1.0
+    assert abs(res_cb.summary["min_optical_distortion_pct"]) < 1.0
+    assert abs(res_cb.summary["smia_tv_distortion_pct"]) < 1.0
+    assert len(res_cb.curves["distortion_fit"][0]) == 101
+
+    # 2. Barrel-distorted Checkerboard (k1 > 0 in OpenCV undistort/remap warps corners inward)
+    cb_barrel = DistortionOperator().apply(cb, {"k1": 0.25, "zoom": 1.0, "border_mode": "constant"})
+    res_barrel = metric.compute(
+        cb_barrel,
+        roi=DistortionROI.from_image_bounds(360, 270, margin=0.05, chart_type="checkerboard"),
+    )
+    assert res_barrel.summary["min_optical_distortion_pct"] < -1.0
+    assert res_barrel.summary["smia_tv_distortion_pct"] < -0.5
+
+    # 3. Dot Grid chart
+    dots = _make_dot_grid_chart(360, 270)
+    res_dots = metric.compute(
+        dots,
+        roi=DistortionROI.from_image_bounds(360, 270, margin=0.05, chart_type="dot_grid"),
+    )
+    assert res_dots.summary["detected_points"] >= 16
+    assert abs(res_dots.summary["smia_tv_distortion_pct"]) < 1.0
+
+    # 4. Grid / TV Distortion chart
+    grid = _make_line_grid_chart(360, 270)
+    res_grid = metric.compute(
+        grid,
+        roi=DistortionROI.from_image_bounds(360, 270, margin=0.05, chart_type="grid"),
+    )
+    assert res_grid.summary["detected_points"] >= 16
+    assert abs(res_grid.summary["smia_tv_distortion_pct"]) < 1.0

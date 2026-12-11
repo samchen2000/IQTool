@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
     QGraphicsSimpleTextItem,
 )
 
-from iq_ap.core.roi import SNRROI, ColorCheckerROI, PatchROI, RectROI, UniformityROI
+from iq_ap.core.roi import SNRROI, ColorCheckerROI, DistortionROI, PatchROI, RectROI, UniformityROI
 
 
 def _create_red_hand_cursor() -> QCursor:
@@ -297,6 +297,7 @@ class ROIOverlayManager:
         on_uniformity_changed: Callable[[UniformityROI], None] | None = None,
         on_snr_changed: Callable[[SNRROI], None] | None = None,
         on_snr_patch_selected: Callable[[int], None] | None = None,
+        on_distortion_changed: Callable[[DistortionROI], None] | None = None,
     ) -> None:
         self.scene = scene
         self._on_rect_changed = on_rect_changed
@@ -305,6 +306,7 @@ class ROIOverlayManager:
         self._on_uniformity_changed = on_uniformity_changed
         self._on_snr_changed = on_snr_changed
         self._on_snr_patch_selected = on_snr_patch_selected
+        self._on_distortion_changed = on_distortion_changed
 
         self._items: list[QGraphicsItem] = []
         self._rect_box: _DraggableRectBox | None = None
@@ -325,6 +327,10 @@ class ROIOverlayManager:
         self._snr_patch_items: list[_DraggablePatchItem] = []
         self._selected_snr_patch_id: int = 19
 
+        self._dist_roi: DistortionROI | None = None
+        self._dist_box: _DraggableRectBox | None = None
+        self._dist_handles: list[_DraggableCornerHandle] = []
+
     def clear(self) -> None:
         for item in self._items:
             if item.scene() is self.scene:
@@ -342,6 +348,9 @@ class ROIOverlayManager:
         self._snr_poly = None
         self._snr_handles.clear()
         self._snr_patch_items.clear()
+        self._dist_roi = None
+        self._dist_box = None
+        self._dist_handles.clear()
 
     def show_rect_roi(
         self, roi: RectROI, *, label: str = "ROI", color: QColor | None = None
@@ -582,3 +591,62 @@ class ROIOverlayManager:
             self._on_snr_changed(self._snr_roi)
         if self._on_snr_patch_selected is not None:
             self._on_snr_patch_selected(patch_id)
+
+    def show_distortion_roi(self, d_roi: DistortionROI) -> None:
+        """Display an aspect-ratio-locked 4-corner ROI box for Distortion (%) measurement."""
+        self.clear()
+        self._dist_roi = d_roi
+        r = d_roi.rect
+        c = QColor(180, 120, 255)
+
+        box = _DraggableRectBox(
+            r.x, r.y, r.width, r.height, c, self._on_dist_box_moved
+        )
+        self.scene.addItem(box)
+        self._items.append(box)
+        self._dist_box = box
+
+        txt = QGraphicsSimpleTextItem("Distortion(%) [鎖定比例]", box)
+        txt.setBrush(QBrush(c))
+        txt.setPos(4.0, -18.0)
+
+        pts = [
+            (r.x, r.y),
+            (r.x + r.width, r.y),
+            (r.x + r.width, r.y + r.height),
+            (r.x, r.y + r.height),
+        ]
+        for idx, (hx, hy) in enumerate(pts):
+            h = _DraggableCornerHandle(
+                idx, hx, hy, self._on_dist_handle_moved, radius=7.0, color=c
+            )
+            self.scene.addItem(h)
+            self._items.append(h)
+            self._dist_handles.append(h)
+
+    def _sync_dist_handles(self, r: RectROI) -> None:
+        pts = [
+            (r.x, r.y),
+            (r.x + r.width, r.y),
+            (r.x + r.width, r.y + r.height),
+            (r.x, r.y + r.height),
+        ]
+        for handle, (hx, hy) in zip(self._dist_handles, pts, strict=True):
+            handle.set_position_silent(hx, hy)
+
+    def _on_dist_box_moved(self, new_x: float, new_y: float) -> None:
+        if self._dist_roi is None or len(self._dist_handles) < 4:
+            return
+        r = self._dist_roi.move_to(new_x, new_y)
+        self._sync_dist_handles(r)
+        if self._on_distortion_changed is not None:
+            self._on_distortion_changed(self._dist_roi)
+
+    def _on_dist_handle_moved(self, index: int, x: float, y: float) -> None:
+        if self._dist_roi is None or self._dist_box is None or len(self._dist_handles) < 4:
+            return
+        r = self._dist_roi.resize_from_corner(index, x, y)
+        self._dist_box.sync_geometry_silent(r.x, r.y, r.width, r.height)
+        self._sync_dist_handles(r)
+        if self._on_distortion_changed is not None:
+            self._on_distortion_changed(self._dist_roi)

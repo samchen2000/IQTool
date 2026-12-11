@@ -2,6 +2,7 @@
 
 from iq_ap.core.metrics.base import IQMetric, MetricResult
 from iq_ap.core.metrics.colorchecker import ColorCheckerMetric, load_colorchecker_reference
+from iq_ap.core.metrics.distortion import CHART_TYPE_LABELS, DistortionMetric
 from iq_ap.core.metrics.histogram import compute_histogram
 from iq_ap.core.metrics.laplacian import LaplacianSharpnessMetric
 from iq_ap.core.metrics.mtf_sfr import FrequencyUnit, MTFSFRMetric, convert_sfr_frequency
@@ -18,6 +19,8 @@ __all__ = [
     "LaplacianSharpnessMetric",
     "ColorCheckerMetric",
     "load_colorchecker_reference",
+    "DistortionMetric",
+    "CHART_TYPE_LABELS",
     "MTFSFRMetric",
     "FrequencyUnit",
     "convert_sfr_frequency",

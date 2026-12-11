@@ -16,6 +16,7 @@ from iq_ap.core.registry import create_default_operator_registry
         "exposure",
         "white_balance",
         "gamma",
+        "hsv",
         "sharpen",
         "denoise",
         "ccm",
@@ -49,11 +50,43 @@ def test_exposure_direction() -> None:
 
 def test_white_balance_gains() -> None:
     op = create_default_operator_registry().get("white_balance")
-    img = ImageBuffer(data=np.full((16, 16, 3), 0.4, dtype=np.float32))
-    out = op.apply(img, {"r_gain": 1.5, "g_gain": 1.0, "b_gain": 0.5})
+    specs = {s.name: s for s in op.param_specs()}
+    assert specs["r_gain"].max_val == 6.0
+    assert specs["g_gain"].max_val == 6.0
+    assert specs["b_gain"].max_val == 6.0
+
+    img = ImageBuffer(data=np.full((16, 16, 3), 0.1, dtype=np.float32))
+    out = op.apply(img, {"r_gain": 6.0, "g_gain": 1.0, "b_gain": 0.5})
     assert np.allclose(out.data[:, :, 0], 0.6, atol=1e-6)
-    assert np.allclose(out.data[:, :, 1], 0.4, atol=1e-6)
-    assert np.allclose(out.data[:, :, 2], 0.2, atol=1e-6)
+    assert np.allclose(out.data[:, :, 1], 0.1, atol=1e-6)
+    assert np.allclose(out.data[:, :, 2], 0.05, atol=1e-6)
+
+
+def test_hsv_operator_adjustments() -> None:
+    op = create_default_operator_registry().get("hsv")
+    specs = {s.name: s for s in op.param_specs()}
+    for name in ("hue", "saturation", "value"):
+        assert specs[name].min_val == 0
+        assert specs[name].max_val == 255
+        assert specs[name].default == 128
+
+    # Pure mid-red image
+    img = ImageBuffer(data=np.tile(np.array([0.6, 0.2, 0.2], dtype=np.float32), (8, 8, 1)))
+
+    # Saturation = 0 -> grayscale (R == G == B)
+    desat = op.apply(img, {"hue": 128, "saturation": 0, "value": 128})
+    assert np.allclose(desat.data[:, :, 0], desat.data[:, :, 1], atol=1e-5)
+    assert np.allclose(desat.data[:, :, 1], desat.data[:, :, 2], atol=1e-5)
+
+    # Value = 0 -> black, Value = 255 -> brighter
+    dark = op.apply(img, {"hue": 128, "saturation": 128, "value": 0})
+    bright = op.apply(img, {"hue": 128, "saturation": 128, "value": 255})
+    assert np.allclose(dark.data, 0.0, atol=1e-6)
+    assert float(bright.data.mean()) > float(img.data.mean())
+
+    # Hue shift changes dominant channel
+    shifted = op.apply(img, {"hue": 213, "saturation": 128, "value": 128})
+    assert not np.allclose(shifted.data, img.data, atol=1e-2)
 
 
 def test_gamma_direction() -> None:

@@ -62,8 +62,9 @@
   - 提供設定選項，允許 **曝光（Exposure）、白平衡（White Balance）、CCM** 在運算前先由 sRGB 轉換至 **Linear RGB（線性光域）** 執行計算，完成後再轉回 sRGB 顯示／接續非線性處理；此設定隨 Preset 一併儲存。
 - **8 大調參算子**（皆支援單獨啟用／停用、調整執行順序、單項重置與全部重置）：
   1. **曝光（Exposure）**：EV 曝光增益調整（支援 Linear RGB 模式）
-  2. **白平衡（White Balance）**：R / G / B 通道增益調整（支援 Linear RGB 模式）
+  2. **白平衡（White Balance）**：R / G / B 通道增益調整（範圍 `0.2 ~ 6.0`，支援 Linear RGB 模式）
   3. **Gamma**：Gamma 曲線校正
+  4. **HSV 色彩調整（Hue / Saturation / Value）**：色相（Hue）、飽和度（Saturation）、明度（Value）調整，範圍 `0 ~ 255`，初始中性值 `128`
   4. **銳化（Sharpening）**：Unsharp Mask（強度、半徑、閾值）
   5. **降噪（Denoising）**：Gaussian / Bilateral / Non-Local Means 濾波降噪
   6. **CCM（Color Correction Matrix）**：3x3 色彩校正矩陣參數編輯與套用，提供列歸一化選項（支援 Linear RGB 模式）
@@ -82,6 +83,7 @@
     - 支援**手動拖拉四角點**自動對齊產生 24 個色塊取樣框
     - 支援**個別設定每一個色塊（Patch 1~24）的位置 `(x, y)` 與框選大小 `(w, h)`**（可直接在畫面上拖動／縮放單一色塊，或在右側面板輸入精確數值，亦提供一鍵重置回四角點對齊網格）
   - **Uniformity 5 區 ROI**：疊繪 **中心（Center）+ 四角（TL / TR / BL / BR）共 5 個取樣區**，支援調整取樣區大小與距邊界比例
+  - **Distortion (%) 四角框 ROI**：出現可自由拖曳與拉伸任一角的四角框，拉伸時**鎖定長寬比例不變**
 
 ### 4.4 影像品質量化測試 — MVP 6 大量化指標 `[MVP / P0]`
 1. **PSNR（Peak Signal-to-Noise Ratio）**：全參考指標（需 Reference 圖），支援全圖或 ROI 計算
@@ -97,6 +99,10 @@
    - 採用 **中心 + 四角（5 區：Center, Top-Left, Top-Right, Bottom-Left, Bottom-Right）** 取樣分區
    - **同時列出 `Corner/Center`**（四角個別對中心之比例，以及四角平均對中心比例）**與 `Min/Center`**（5 區最低亮度對中心之比例）
    - 同步呈現各區亮度均值 $Y$ 與色彩均勻度（$R/G$、$B/G$ 相對中心偏移量）
+7. **Distortion（畸變率 %）**：
+   - 支援選擇三種測試圖類型：**棋盤格（Checkerboard）**、**圓點陣列（Dot Grid）**、**網格線（Grid / TV Distortion Chart）**
+   - 輸出三大數據：**Maximum Optical Distortion (%)**、**Minimum Optical Distortion (%)**、**SMIA TV Distortion (%)**
+   - 繪製正規化視場高度（0%~100%）對光學畸變率（%）之變形比例圖表，每次點擊「計算量化指標」重新計算更新數值與圖表
 
 ### 4.5 Preset 管理、匯出與後續擴充 `[MVP / Phase 2]`
 - [ ] `[MVP]` 將目前 Pipeline、Linear RGB 運算設定與所有算子參數存為 JSON / YAML Preset 檔並可重新載入

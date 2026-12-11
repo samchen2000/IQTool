@@ -96,6 +96,7 @@ pyinstaller --clean --noconfirm build\iq_ap.spec
 
 | 日期 | 版本 | 修改項目 | 修改簡述 |
 | --- | --- | --- | --- |
+| 2026-12-11 | v0.9 | `core/operators/white_balance.py`, `core/operators/hsv.py`, `core/roi.py`, `core/metrics/distortion.py`, `core/registry.py`, `app/`, `ui/`, `tests/`, `PRD.md`, `USER_MANUAL.md` | 白平衡 R/G/B 增益上限調升至 `6.0`；新增 Pipeline **HSV 色彩調整**算子（Hue/Saturation/Value 範圍 `0~255`，預設 `128`）；新增 **Distortion (%)** 量化測試（支援棋盤格／圓點陣列／網格線，輸出 Maximum/Minimum Optical Distortion % 與 SMIA TV Distortion % 及視場畸變曲線圖表）與鎖定比例四角框 ROI 疊圖。 |
 | 2026-12-08 | v0.8 | `core/roi.py`, `core/metrics/snr.py`, `core/registry.py`, `app/`, `ui/`, `tests/`, `USER_MANUAL.md`, `AGENTS.md` | 新增 ColorChecker `#19~#24` 灰階 6 區 **SNR（R/G/B/Y-SNR 與 SNR_BW）** 量化測試與互動四角點＋單塊微調 ROI 疊圖、RGBY 菱形虛線 SNR 曲線圖；整合前次 ROI 拖曳／紅色手型游標、MTF50/30/20 `LW/PH`、Uniformity 1/6 可移動 5 區、獨立 HTML 說明視窗與 `AGENTS.md` / `USER_MANUAL.md` 同步更新。 |
 | 2026-12-03 | v0.7 | `BUILD_GUIDE.md`, `requirements.txt`, `.vscode/`, `README.md` | 新增 VS Code 工作區設定（`settings.json` / `launch.json` / `tasks.json` / `extensions.json`）、固定版本 `requirements.txt` 與 Markdown 編譯流程說明 `BUILD_GUIDE.md`，並打包完整專案原始碼 `IQ_AP_source.zip` 上傳至 Google Drive `IQ_AP` 資料夾。 |
 | 2026-12-03 | v0.6 | `USER_MANUAL.md`, `README.md`, `build/iq_ap.spec` | 新增 Markdown 操作手冊（安裝啟動、介面導覽、Pipeline 與 8 算子參數、ROI 標定、6 大指標判讀、Preset/匯出、典型流程與 FAQ）並上傳至 Google Drive IQ_AP 資料夾；`iq_ap.spec` 改為 `upx=False`，完成 `IQ_AP.exe` 單檔打包並上傳。 |

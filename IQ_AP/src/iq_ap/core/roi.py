@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Literal
 
 import cv2
 import numpy as np
+
+DistortionChartType = Literal["checkerboard", "dot_grid", "grid"]
 
 
 @dataclass
@@ -346,3 +349,92 @@ class UniformityROI:
                 zx, zy = dx, dy
             zones.append(UniformityZoneROI(name, RectROI(zx, zy, bw, bh)))
         return zones
+
+
+@dataclass
+class DistortionROI:
+    """Aspect-ratio-locked 4-corner rectangular ROI for Optical & SMIA TV Distortion (%).
+
+    Stretching any corner preserves `aspect_ratio = width / height`.
+    """
+
+    rect: RectROI
+    aspect_ratio: float
+    chart_type: DistortionChartType = "checkerboard"
+
+    def __post_init__(self) -> None:
+        if self.aspect_ratio <= 0.0:
+            self.aspect_ratio = max(1e-4, self.rect.width / max(1.0, self.rect.height))
+
+    @classmethod
+    def from_image_bounds(
+        cls,
+        img_w: int,
+        img_h: int,
+        margin: float = 0.08,
+        chart_type: DistortionChartType = "checkerboard",
+    ) -> DistortionROI:
+        """Create a default centered Distortion ROI matching the image's aspect ratio."""
+        m = float(np.clip(margin, 0.0, 0.35))
+        x = img_w * m
+        y = img_h * m
+        w = max(16.0, img_w * (1.0 - 2.0 * m))
+        h = max(16.0, img_h * (1.0 - 2.0 * m))
+        return cls(
+            rect=RectROI(x, y, w, h),
+            aspect_ratio=w / h,
+            chart_type=chart_type,
+        )
+
+    def move_to(self, new_x: float, new_y: float) -> RectROI:
+        """Translate the ROI box while preserving its exact dimensions and aspect ratio."""
+        self.rect = RectROI(float(new_x), float(new_y), self.rect.width, self.rect.height)
+        return self.rect
+
+    def resize_from_corner(
+        self,
+        corner_index: int,
+        x: float,
+        y: float,
+        *,
+        min_size: float = 16.0,
+    ) -> RectROI:
+        """Resize the box by dragging corner `0=TL, 1=TR, 2=BR, 3=BL` while locking aspect ratio."""
+        r = self.rect
+        ratio = max(1e-4, float(self.aspect_ratio))
+        x0, y0 = r.x, r.y
+        x1, y1 = r.x + r.width, r.y + r.height
+
+        if corner_index == 0:  # TL dragged, anchor BR (x1, y1)
+            ax, ay = x1, y1
+            dx, dy = ax - x, ay - y
+        elif corner_index == 1:  # TR dragged, anchor BL (x0, y1)
+            ax, ay = x0, y1
+            dx, dy = x - ax, ay - y
+        elif corner_index == 2:  # BR dragged, anchor TL (x0, y0)
+            ax, ay = x0, y0
+            dx, dy = x - ax, y - ay
+        elif corner_index == 3:  # BL dragged, anchor TR (x1, y0)
+            ax, ay = x1, y0
+            dx, dy = ax - x, y - ay
+        else:
+            raise ValueError(f"corner_index must be in 0..3, got {corner_index}")
+
+        min_h = max(min_size, min_size / ratio)
+        dx = max(min_h * ratio, float(dx))
+        dy = max(min_h, float(dy))
+        # Project onto the aspect-ratio diagonal for smooth corner stretching
+        new_h = max(min_h, 0.5 * (dy + dx / ratio))
+        new_w = new_h * ratio
+
+        if corner_index == 0:
+            nx, ny = ax - new_w, ay - new_h
+        elif corner_index == 1:
+            nx, ny = ax, ay - new_h
+        elif corner_index == 2:
+            nx, ny = ax, ay
+        else:
+            nx, ny = ax - new_w, ay
+
+        self.rect = RectROI(nx, ny, new_w, new_h)
+        return self.rect

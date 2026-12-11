@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from iq_ap.core.metrics.base import MetricResult
+from iq_ap.core.metrics.distortion import CHART_TYPE_LABELS
 from iq_ap.core.metrics.mtf_sfr import FrequencyUnit, convert_sfr_frequency
 from iq_ap.core.roi import SNRROI, ColorCheckerROI, PatchROI, UniformityROI
 
@@ -44,6 +45,7 @@ class MetricsPanel(QWidget):
     snr_patch_edited = Signal(int, float, float, float, float)  # patch_id 19..24, cx, cy, w, h
     snr_patch_selected = Signal(int)  # patch_id 19..24
     snr_reset_overrides_requested = Signal()
+    distortion_chart_type_changed = Signal(str)  # "checkerboard" | "dot_grid" | "grid"
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -77,6 +79,7 @@ class MetricsPanel(QWidget):
         self._build_mtf_tab()
         self._build_uniformity_tab()
         self._build_snr_tab()
+        self._build_distortion_tab()
 
         self.btn_compute.clicked.connect(self.compute_requested.emit)
         self.btn_export.clicked.connect(self.export_report_requested.emit)
@@ -380,6 +383,75 @@ class MetricsPanel(QWidget):
 
         self.tabs.addTab(tab, "SNR")
 
+    # ---- Tab 6: Distortion (%) (Optical & SMIA TV Distortion) ----
+    def _build_distortion_tab(self) -> None:
+        tab = QWidget()
+        v = QVBoxLayout(tab)
+
+        chart_row = QHBoxLayout()
+        chart_row.addWidget(QLabel("測試圖類型："))
+        self.combo_dist_chart = QComboBox()
+        for key, label in CHART_TYPE_LABELS.items():
+            self.combo_dist_chart.addItem(label, userData=key)
+        self.combo_dist_chart.currentIndexChanged.connect(self._on_dist_chart_changed)
+        chart_row.addWidget(self.combo_dist_chart, stretch=1)
+        v.addLayout(chart_row)
+
+        self.dist_plot = pg.PlotWidget(title="畸變比例圖表 (Optical Distortion % vs Field Height)")
+        self.dist_plot.setBackground("#1e2024")
+        self.dist_plot.setMinimumHeight(210)
+        self.dist_plot.showGrid(x=True, y=True, alpha=0.3)
+        self.dist_plot.setLabel("left", "Optical Distortion (%)")
+        self.dist_plot.setLabel("bottom", "Normalized Field Height (%)")
+        self.dist_plot.setXRange(0.0, 102.0)
+        self.dist_plot.addLegend(offset=(10, 10))
+        zero_line = pg.InfiniteLine(
+            pos=0.0,
+            angle=0,
+            pen=pg.mkPen("#888888", width=1.2, style=Qt.PenStyle.DashLine),
+        )
+        self.dist_plot.addItem(zero_line)
+        self._dist_scatter = self.dist_plot.plot(
+            name="量測格點",
+            pen=None,
+            symbol="o",
+            symbolSize=5,
+            symbolPen=pg.mkPen("#b478ff", width=1.0),
+            symbolBrush=pg.mkBrush("#b478ff88"),
+        )
+        self._dist_curve = self.dist_plot.plot(
+            name="擬合畸變曲線",
+            pen=pg.mkPen("#00e5ff", width=2.2),
+        )
+        v.addWidget(self.dist_plot)
+
+        summary_box = QGroupBox("畸變率量測數據 (Optical & SMIA TV Distortion)")
+        form = QFormLayout(summary_box)
+        self.lbl_dist_max = QLabel("—")
+        self.lbl_dist_min = QLabel("—")
+        self.lbl_dist_smia = QLabel("—")
+        self.lbl_dist_info = QLabel("請選擇測試圖類型並點擊「計算量化指標」")
+        self.lbl_dist_info.setWordWrap(True)
+        form.addRow("Maximum Optical Distortion (%)：", self.lbl_dist_max)
+        form.addRow("Minimum Optical Distortion (%)：", self.lbl_dist_min)
+        form.addRow("SMIA TV Distortion (%)：", self.lbl_dist_smia)
+        form.addRow("偵測狀態：", self.lbl_dist_info)
+        v.addWidget(summary_box)
+
+        self.dist_table = QTableWidget(0, 4)
+        self.dist_table.setHorizontalHeaderLabels(
+            ["視場區間", "格點數", "量測均值 (%)", "擬合畸變 (%)"]
+        )
+        self.dist_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        v.addWidget(self.dist_table, stretch=1)
+
+        self.tabs.addTab(tab, "Distortion (%)")
+
+    def _on_dist_chart_changed(self, index: int) -> None:
+        chart_type = self.combo_dist_chart.itemData(index)
+        if isinstance(chart_type, str):
+            self.distortion_chart_type_changed.emit(chart_type)
+
     # ---- Public Update Methods ----
     def update_histogram(self, hist: dict[str, Any]) -> None:
         xs = np.arange(len(hist["Y"]), dtype=np.float32)
@@ -568,6 +640,48 @@ class MetricsPanel(QWidget):
                 ]
                 for c_idx, text in enumerate(vals):
                     self.snr_table.setItem(r_idx, c_idx, QTableWidgetItem(text))
+
+        if "distortion" in results:
+            self._update_distortion_display(results["distortion"])
+
+    def _update_distortion_display(self, res: MetricResult) -> None:
+        if "error" in res.metadata:
+            err = str(res.metadata["error"])
+            self.lbl_dist_max.setText("—")
+            self.lbl_dist_min.setText("—")
+            self.lbl_dist_smia.setText("—")
+            self.lbl_dist_info.setText(f"無法計算：{err}")
+            self._dist_scatter.setData([], [])
+            self._dist_curve.setData([], [])
+            self.dist_table.setRowCount(0)
+            return
+
+        s = res.summary
+        self.lbl_dist_max.setText(f"{s['max_optical_distortion_pct']:+.3f} %")
+        self.lbl_dist_min.setText(f"{s['min_optical_distortion_pct']:+.3f} %")
+        self.lbl_dist_smia.setText(f"{s['smia_tv_distortion_pct']:+.3f} %")
+        chart_label = str(res.metadata.get("chart_label", ""))
+        cols = int(res.metadata.get("grid_cols", 0))
+        rows = int(res.metadata.get("grid_rows", 0))
+        pts = int(s.get("detected_points", 0))
+        self.lbl_dist_info.setText(f"{chart_label} | 偵測 {pts} 格點 ({cols}×{rows})")
+
+        mx, my = res.curves.get("distortion_measured", ([], []))
+        fx, fy = res.curves.get("distortion_fit", ([], []))
+        self._dist_scatter.setData(mx, my)
+        self._dist_curve.setData(fx, fy)
+
+        table_rows = res.tables.get("radial_profile", [])
+        self.dist_table.setRowCount(len(table_rows))
+        for r_idx, row in enumerate(table_rows):
+            vals = [
+                str(row["zone"]),
+                str(row["count"]),
+                f"{row['mean_distortion_pct']:+.3f}%",
+                f"{row['fit_distortion_pct']:+.3f}%",
+            ]
+            for c_idx, text in enumerate(vals):
+                self.dist_table.setItem(r_idx, c_idx, QTableWidgetItem(text))
 
     def _refresh_sfr_display(self) -> None:
         res = self._last_sfr_result

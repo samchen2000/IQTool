@@ -23,9 +23,9 @@ class WhiteBalanceOperator(ImageOperator):
 
     def param_specs(self) -> list[ParamSpec]:
         return [
-            ParamSpec("r_gain", "R 增益", "float", 1.0, 0.2, 4.0, 0.01),
-            ParamSpec("g_gain", "G 增益", "float", 1.0, 0.2, 4.0, 0.01),
-            ParamSpec("b_gain", "B 增益", "float", 1.0, 0.2, 4.0, 0.01),
+            ParamSpec("r_gain", "R 增益", "float", 1.0, 0.2, 6.0, 0.01),
+            ParamSpec("g_gain", "G 增益", "float", 1.0, 0.2, 6.0, 0.01),
+            ParamSpec("b_gain", "B 增益", "float", 1.0, 0.2, 6.0, 0.01),
         ]
 
     def apply(self, image: ImageBuffer, params: dict[str, Any]) -> ImageBuffer:

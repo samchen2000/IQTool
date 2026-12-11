@@ -35,7 +35,7 @@ def test_main_window_end_to_end_smoke(tmp_path: Path) -> None:
     app.processEvents()
 
     assert win.controller.state.source_image is not None
-    assert win.pipeline_panel.list_widget.count() == 8
+    assert win.pipeline_panel.list_widget.count() == 9
 
     # Exercise selecting CCM operator (3x3 matrix editor) & toggling Linear RGB
     ccm_row = next(
@@ -45,8 +45,8 @@ def test_main_window_end_to_end_smoke(tmp_path: Path) -> None:
     win.controller.set_linear_color_ops(False)
     win.controller.set_linear_color_ops(True)
 
-    # Exercise all ROI overlay modes including per-patch ColorChecker and SNR editing
-    for mode in ("rect", "sfr", "colorchecker", "uniformity", "snr", "none"):
+    # Exercise all ROI overlay modes including per-patch ColorChecker, SNR, and Distortion(%)
+    for mode in ("rect", "sfr", "colorchecker", "uniformity", "snr", "distortion", "none"):
         win.controller.set_roi_mode(mode)  # type: ignore[arg-type]
         app.processEvents()
 
@@ -75,6 +75,8 @@ def test_main_window_end_to_end_smoke(tmp_path: Path) -> None:
     assert "colorchecker" in win.controller.state.metric_results
     assert "uniformity" in win.controller.state.metric_results
     assert "snr" in win.controller.state.metric_results
+    assert "distortion" in win.controller.state.metric_results
+    assert win.metrics_panel.combo_dist_chart.count() == 3
     assert win.metrics_panel.cc_table.rowCount() == 24
     assert win.metrics_panel.uni_table.rowCount() == 5
     assert win.metrics_panel.snr_table.rowCount() == 6

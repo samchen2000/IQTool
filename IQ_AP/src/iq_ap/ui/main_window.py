@@ -149,6 +149,7 @@ class MainWindow(QMainWindow):
                 "ColorChecker 24色卡",
                 "Uniformity 5區",
                 "SNR (ColorChecker #19~#24)",
+                "Distortion(%)",
             ]
         )
         self.combo_roi.currentIndexChanged.connect(self._on_roi_combo_changed)
@@ -230,6 +231,7 @@ class MainWindow(QMainWindow):
                 ctrl.state.snr_roi, selected_patch_id=pid
             )
         )
+        self.viewer.distortion_roi_changed.connect(ctrl.update_distortion_roi)
 
         # MetricsPanel -> Controller / Viewer
         self.metrics_panel.compute_requested.connect(ctrl.compute_metrics_async)
@@ -245,6 +247,7 @@ class MainWindow(QMainWindow):
             lambda pid: self.viewer.roi_manager.refresh_snr_patches(selected_patch_id=pid)
         )
         self.metrics_panel.snr_reset_overrides_requested.connect(self._on_snr_reset_overrides)
+        self.metrics_panel.distortion_chart_type_changed.connect(ctrl.set_distortion_chart_type)
 
         # Folder list click
         self.folder_list.currentRowChanged.connect(self._on_folder_item_selected)
@@ -336,7 +339,15 @@ class MainWindow(QMainWindow):
         self.viewer.set_compare_mode(mode)
 
     def _on_roi_combo_changed(self, idx: int) -> None:
-        modes: tuple[ROIMode, ...] = ("none", "rect", "sfr", "colorchecker", "uniformity", "snr")
+        modes: tuple[ROIMode, ...] = (
+            "none",
+            "rect",
+            "sfr",
+            "colorchecker",
+            "uniformity",
+            "snr",
+            "distortion",
+        )
         mode = modes[idx] if 0 <= idx < len(modes) else "none"
         self.controller.set_roi_mode(mode)
 
@@ -361,6 +372,8 @@ class MainWindow(QMainWindow):
         elif mode == "snr" and st.snr_roi is not None:
             self.viewer.show_snr_roi(st.snr_roi)
             self.metrics_panel.sync_snr_roi(st.snr_roi)
+        elif mode == "distortion" and st.distortion_roi is not None:
+            self.viewer.show_distortion_roi(st.distortion_roi)
 
     def _on_viewer_rect_changed(self, roi: RectROI) -> None:
         if self.controller.state.roi_mode == "sfr":

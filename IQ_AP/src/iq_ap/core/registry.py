@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from iq_ap.core.metrics import (
     ColorCheckerMetric,
+    DistortionMetric,
     IQMetric,
     LaplacianSharpnessMetric,
     MTFSFRMetric,
@@ -19,6 +20,7 @@ from iq_ap.core.operators import (
     DistortionOperator,
     ExposureOperator,
     GammaOperator,
+    HSVOperator,
     SharpenOperator,
     UniformityOperator,
     WhiteBalanceOperator,
@@ -69,13 +71,14 @@ class MetricRegistry:
 
 
 def create_default_operator_registry() -> OperatorRegistry:
-    """Create a registry populated with all 8 built-in MVP operators in logical ISP order."""
+    """Create a registry populated with all built-in operators in logical ISP order."""
     reg = OperatorRegistry()
     for op in (
         ExposureOperator(),
         WhiteBalanceOperator(),
         CCMOperator(),
         GammaOperator(),
+        HSVOperator(),
         UniformityOperator(),
         DistortionOperator(),
         DenoiseOperator(),
@@ -96,6 +99,7 @@ def create_default_metric_registry() -> MetricRegistry:
         MTFSFRMetric(),
         UniformityMetric(),
         SNRMetric(),
+        DistortionMetric(),
     ):
         reg.register(metric)
     return reg
