@@ -64,6 +64,22 @@
     2. Minimum Optical Distortion (as a %)
     3. SMIA TV Distortion (as a %)
 - 並依照圖片顯示變形比例圖表 , 在每一次點擊"計算量化指標"會再重新計算更新數值與圖表.
+
+### 提示詞修改項目(5)
+在"IQ_AP" 資料夾中.
+修改內容 :
+#### 1. 增加連接 UVC camera, 視窗軟體可以選擇電腦中使用的camera, 並將camera 畫面顯示在視窗中.
+1. 影像可以透過 "處理管線(Pipeline)" 內部功能進行即時調整.
+2. 影像可以透過"影像品質量化分析(IQ Metrics)" 進行"計算量化指標"
+3. UVC Camera 解析度設定選項"2592x1944, 1920x1080(Default), 1280x720"
+4. 增加 可以擷取圖片,存成圖片檔,格式"bmp, jpg, tiff, tif, jpeg, png"
+#### 2. 參數調整- 白平衡(White Balance)
+- R 增益 G 增益 B 增益 最大設定值調整到 8
+#### 3. 在"影像品質量化分析(IQ Metrics)" 中的"ColorChecker"
+- $\Delta E_{76}$ 修改為 $\Delta C_{ab}$ 的計算 
+#### 4. 在"ROI 疊圖"中"SNR(ColorCheck #19~#24)" 
+- 取消任意變性,改可拖曳拉伸.
+#### 5. 請遵守"AGENTS.md"的規範.
 ## Release note
 
 ## 總結

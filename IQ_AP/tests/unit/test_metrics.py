@@ -69,6 +69,10 @@ def test_colorchecker_ideal_chart_and_per_patch_override() -> None:
     res = metric.compute(chart, roi=cc_roi)
     assert res.summary["mean_delta_e_00"] < 0.05
     assert res.summary["max_delta_e_00"] < 0.1
+    assert res.summary["mean_delta_c_ab"] < 0.05
+    assert res.summary["max_delta_c_ab"] < 0.1
+    assert "delta_c_ab" in res.tables["patches"][0]
+    assert "delta_e_76" not in res.tables["patches"][0]
     assert len(res.tables["patches"]) == 24
 
     # Individually move patch #1 (Dark Skin) onto patch #19 (White 9.5) and resize it
@@ -191,6 +195,12 @@ def test_snr_metric_gray_patches_and_override() -> None:
     assert snr_roi.patches[0].cx == 100.0 and snr_roi.patches[0].width == 18.0
     snr_roi.reset_patch_overrides()
     assert snr_roi.patches[0].overridden is False
+
+    # Rectangular set_rect keeps axis-aligned corners (no perspective skew)
+    snr_roi.set_rect(RectROI(20.0, 120.0, 240.0, 40.0), respect_overrides=False)
+    assert snr_roi.corners == [(20.0, 120.0), (260.0, 120.0), (260.0, 160.0), (20.0, 160.0)]
+    assert np.isclose(snr_roi.patches[0].cy, 140.0)
+    assert np.isclose(snr_roi.patches[5].cy, 140.0)
 
 
 def _make_dot_grid_chart(width: int = 360, height: int = 270) -> ImageBuffer:

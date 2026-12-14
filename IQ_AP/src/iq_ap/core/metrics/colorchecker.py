@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 
-from iq_ap.core.color_space import delta_e_76, delta_e_2000, srgb_to_lab
+from iq_ap.core.color_space import delta_c_ab, delta_e_2000, srgb_to_lab
 from iq_ap.core.image_buffer import ImageBuffer
 from iq_ap.core.metrics.base import IQMetric, MetricResult
 from iq_ap.core.roi import ColorCheckerROI
@@ -80,7 +80,7 @@ class ColorCheckerMetric(IQMetric):
         ref_lab = srgb_to_lab(ref_rgb)
 
         de2000 = delta_e_2000(meas_lab, ref_lab)
-        de76 = delta_e_76(meas_lab, ref_lab)
+        dcab = delta_c_ab(meas_lab, ref_lab)
 
         meas_chroma = np.sqrt(meas_lab[:, 1] ** 2 + meas_lab[:, 2] ** 2)
         ref_chroma = np.sqrt(ref_lab[:, 1] ** 2 + ref_lab[:, 2] ** 2)
@@ -106,7 +106,7 @@ class ColorCheckerMetric(IQMetric):
                     "ref_g": int(ref_info["srgb"][1]),
                     "ref_b": int(ref_info["srgb"][2]),
                     "delta_e_00": round(float(de2000[idx]), 3),
-                    "delta_e_76": round(float(de76[idx]), 3),
+                    "delta_c_ab": round(float(dcab[idx]), 3),
                     "cx": round(patch_roi.cx, 1),
                     "cy": round(patch_roi.cy, 1),
                     "width": round(patch_roi.width, 1),
@@ -121,8 +121,8 @@ class ColorCheckerMetric(IQMetric):
             summary={
                 "mean_delta_e_00": float(np.mean(de2000)),
                 "max_delta_e_00": float(np.max(de2000)),
-                "mean_delta_e_76": float(np.mean(de76)),
-                "max_delta_e_76": float(np.max(de76)),
+                "mean_delta_c_ab": float(np.mean(dcab)),
+                "max_delta_c_ab": float(np.max(dcab)),
                 "wb_neutral_chroma_err": wb_chroma_err,
                 "saturation_pct": float(sat_ratio_pct),
             },

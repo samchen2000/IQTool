@@ -82,6 +82,58 @@ def test_loader_registry_and_unicode_save_roundtrip(tmp_path: Path) -> None:
     assert loaded16.bit_depth == 16
     assert np.max(np.abs(loaded16.data - img.data)) < (2.0 / 65535.0)
 
+    # All 6 capture formats: bmp, jpg, jpeg, png, tif, tiff
+    for ext in (".bmp", ".jpg", ".jpeg", ".png", ".tif", ".tiff"):
+        out_p = tmp_path / f"capture{ext}"
+        saved = save_image(img, out_p, bit_depth=8)
+        assert saved.exists() and saved.stat().st_size > 0
+
+
+def test_uvc_camera_service_resolutions_and_read() -> None:
+    from iq_ap.io.camera_service import (
+        DEFAULT_UVC_RESOLUTION,
+        UVC_RESOLUTIONS,
+        CameraService,
+    )
+
+    assert DEFAULT_UVC_RESOLUTION == (1920, 1080)
+    res_sizes = [res for _, res in UVC_RESOLUTIONS]
+    assert res_sizes == [(2592, 1944), (1920, 1080), (1280, 720)]
+
+    class _FakeCap:
+        def __init__(self, _idx: int) -> None:
+            self._open = True
+            self._props: dict[int, float] = {}
+
+        def isOpened(self) -> bool:
+            return self._open
+
+        def set(self, prop_id: int, value: float) -> bool:
+            self._props[prop_id] = value
+            return True
+
+        def get(self, prop_id: int) -> float:
+            return self._props.get(prop_id, 0.0)
+
+        def read(self) -> tuple[bool, np.ndarray]:
+            frame = np.zeros((32, 48, 3), dtype=np.uint8)
+            frame[:, :, 2] = 255  # BGR red -> RGB (1.0, 0.0, 0.0)
+            return True, frame
+
+        def release(self) -> None:
+            self._open = False
+
+    svc = CameraService(capture_factory=_FakeCap)
+    w, h = svc.open(0, DEFAULT_UVC_RESOLUTION)
+    assert (w, h) == (1920, 1080)
+    buf = svc.read_image_buffer()
+    assert buf is not None
+    assert buf.shape == (32, 48, 3)
+    assert buf.transfer == "sRGB"
+    assert np.allclose(buf.data[0, 0], [1.0, 0.0, 0.0], atol=1e-6)
+    svc.close()
+    assert not svc.is_opened
+
 
 def test_preset_json_and_yaml_roundtrip(tmp_path: Path) -> None:
     cfg = PipelineConfig.default()

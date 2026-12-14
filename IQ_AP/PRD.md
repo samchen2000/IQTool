@@ -62,7 +62,7 @@
   - 提供設定選項，允許 **曝光（Exposure）、白平衡（White Balance）、CCM** 在運算前先由 sRGB 轉換至 **Linear RGB（線性光域）** 執行計算，完成後再轉回 sRGB 顯示／接續非線性處理；此設定隨 Preset 一併儲存。
 - **8 大調參算子**（皆支援單獨啟用／停用、調整執行順序、單項重置與全部重置）：
   1. **曝光（Exposure）**：EV 曝光增益調整（支援 Linear RGB 模式）
-  2. **白平衡（White Balance）**：R / G / B 通道增益調整（範圍 `0.2 ~ 6.0`，支援 Linear RGB 模式）
+  2. **白平衡（White Balance）**：R / G / B 通道增益調整（範圍 `0.2 ~ 8.0`，支援 Linear RGB 模式）
   3. **Gamma**：Gamma 曲線校正
   4. **HSV 色彩調整（Hue / Saturation / Value）**：色相（Hue）、飽和度（Saturation）、明度（Value）調整，範圍 `0 ~ 255`，初始中性值 `128`
   4. **銳化（Sharpening）**：Unsharp Mask（強度、半徑、閾值）
@@ -90,7 +90,7 @@
 2. **SSIM（Structural Similarity Index）**：全參考指標（需 Reference 圖），支援全圖或 ROI 計算
 3. **Laplacian 銳利度**：無參考指標（Laplacian Variance），支援全圖或 ROI 計算
 4. **ColorChecker 分析**：
-   - 針對手動四角點對齊（含單一色塊獨立微調後）的 24 個取樣區，計算各色塊與標準 24 色參考值之色差（$\Delta E_{00}$ / $\Delta E_{76}$）、平均／最大色差、灰階白平衡誤差與飽和度偏差，並以表格與視覺化對比呈現
+   - 針對手動四角點對齊（含單一色塊獨立微調後）的 24 個取樣區，計算各色塊與標準 24 色參考值之色差（$\Delta E_{00}$ / $\Delta C_{ab}$）、平均／最大色差、灰階白平衡誤差與飽和度偏差，並以表格與視覺化對比呈現
 5. **MTF (SFR)**：
    - 依斜邊法（Slanted-Edge ISO 12233 基礎流程）計算 ESF → LSF → SFR
    - 繪製 **SFR 曲線圖**，並**同時顯示 `MTF50`、`MTF30`、`MTF20`**（另可顯示 Nyquist 頻率處 MTF 值）
@@ -107,6 +107,7 @@
 ### 4.5 Preset 管理、匯出與後續擴充 `[MVP / Phase 2]`
 - [ ] `[MVP]` 將目前 Pipeline、Linear RGB 運算設定與所有算子參數存為 JSON / YAML Preset 檔並可重新載入
 - [ ] `[MVP]` 匯出處理後影像（原始解析度）與當次量化指標數據（CSV / JSON）
+- [ ] `[MVP]` 支援連接 **UVC Camera**（解析度選項 `2592x1944`、`1920x1080 (Default)`、`1280x720`），即時透過處理管線調參、計算 IQ 量化指標，並支援擷取儲存圖片（`bmp / jpg / jpeg / png / tif / tiff`）
 - [ ] `[Phase 2]` 外部 **DLL 呼叫**整合（支援載入 C/C++ ISP 演算法或量測 DLL 作為算子／指標模組）
 - [ ] `[Phase 2]` 依功能擴充新影像格式（RAW / Bayer / YUV）
 - [ ] `[Phase 2]` 批次處理多張影像、ROI 範本存檔、測試報告匯出（HTML）與 CLI 模式

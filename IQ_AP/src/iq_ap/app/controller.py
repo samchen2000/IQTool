@@ -7,6 +7,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 
+from iq_ap.app.camera_worker import CameraWorker
 from iq_ap.app.state import AppState, ROIMode, build_preview_proxy
 from iq_ap.app.worker import AsyncTaskManager
 from iq_ap.core.image_buffer import ImageBuffer
@@ -36,6 +37,7 @@ from iq_ap.core.roi import (
     RectROI,
     UniformityROI,
 )
+from iq_ap.io.camera_service import DEFAULT_UVC_RESOLUTION, CameraService
 from iq_ap.io.image_saver import save_image
 from iq_ap.io.loaders import LoaderRegistry, create_default_loader_registry
 from iq_ap.io.preset_io import load_preset, save_preset
@@ -52,6 +54,7 @@ class AppController(QObject):
     pipeline_changed = Signal(object)  # PipelineConfig
     roi_changed = Signal(str)  # active ROIMode
     folder_loaded = Signal(list)  # list[Path]
+    camera_state_changed = Signal(bool, str)  # (is_running, info_text)
     status_message = Signal(str)
     error_occurred = Signal(str)
 
@@ -59,18 +62,130 @@ class AppController(QObject):
         self,
         operator_registry: OperatorRegistry | None = None,
         loader_registry: LoaderRegistry | None = None,
+        camera_service: CameraService | None = None,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
         self.operator_registry = operator_registry or create_default_operator_registry()
         self.metric_registry = create_default_metric_registry()
         self.loader_registry = loader_registry or create_default_loader_registry()
+        self.camera_service = camera_service or CameraService()
         self.pipeline = ProcessingPipeline(self.operator_registry)
         self.state = AppState(pipeline_config=PipelineConfig.default(self.operator_registry))
         self.tasks = AsyncTaskManager(self)
         self._image_counter = 0
+        self._camera_worker: CameraWorker | None = None
+        self._camera_first_frame = True
+
+    @property
+    def is_camera_running(self) -> bool:
+        return self._camera_worker is not None and self._camera_worker.isRunning()
+
+    def start_camera(
+        self,
+        camera_index: int,
+        resolution: tuple[int, int] = DEFAULT_UVC_RESOLUTION,
+    ) -> None:
+        """Start streaming frames from a UVC camera into the live Pipeline & Viewer."""
+        self.stop_camera()
+        self._camera_first_frame = True
+        worker = CameraWorker(
+            camera_service=self.camera_service,
+            camera_index=int(camera_index),
+            resolution=resolution,
+            parent=self,
+        )
+        worker.opened.connect(
+            lambda w, h: self._on_camera_opened(int(camera_index), w, h)
+        )
+        worker.frame_ready.connect(self.ingest_live_frame)
+        worker.error_occurred.connect(self._on_camera_error)
+        self._camera_worker = worker
+        self.status_message.emit(
+            f"正在開啟 UVC Camera #{camera_index} ({resolution[0]}x{resolution[1]})..."
+        )
+        worker.start()
+
+    def stop_camera(self) -> None:
+        """Stop live UVC camera streaming cleanly."""
+        worker = self._camera_worker
+        self._camera_worker = None
+        if worker is not None:
+            worker.stop()
+            worker.wait(1500)
+            self.camera_state_changed.emit(False, "未開啟")
+            self.status_message.emit("已關閉 UVC Camera")
+
+    def _on_camera_opened(self, camera_index: int, width: int, height: int) -> None:
+        info = f"UVC #{camera_index} ({width}x{height})"
+        self.camera_state_changed.emit(True, info)
+        self.status_message.emit(f"已連接 UVC Camera #{camera_index}：{width}x{height}")
+
+    def _on_camera_error(self, msg: str) -> None:
+        self.stop_camera()
+        self.error_occurred.emit(msg)
+
+    def ingest_live_frame(self, frame: ImageBuffer, fps: float = 0.0) -> None:
+        """Accept a live UVC camera frame, run the current Pipeline, and update UI."""
+        prev = self.state.source_image
+        size_changed = prev is None or prev.shape != frame.shape
+
+        self._image_counter += 1
+        self.state.source_image = frame
+        self.state.source_path = None
+        self.state.preview_proxy = build_preview_proxy(frame, max_edge=1600)
+
+        if self._camera_first_frame or size_changed:
+            self._camera_first_frame = False
+            self.state.reset_rois_for_image(frame)
+            self.image_loaded.emit(frame)
+            self.roi_changed.emit(self.state.roi_mode)
+
+        cfg_snapshot = self.state.pipeline_config.clone()
+
+        def _work() -> tuple[ImageBuffer, dict[str, Any]]:
+            out = self.pipeline.run(frame, cfg_snapshot, use_cache=False)
+            hist = compute_histogram(out, bins=256)
+            return out, hist
+
+        def _done(payload: tuple[ImageBuffer, dict[str, Any]]) -> None:
+            out_img, hist = payload
+            self.state.processed_image = out_img
+            self.preview_ready.emit(frame, out_img)
+            self.histogram_ready.emit(hist)
+            if fps > 0.0:
+                self.status_message.emit(
+                    f"UVC Camera 即時預覽：{frame.width}x{frame.height} | {fps:.1f} FPS"
+                )
+            if self._camera_worker is not None:
+                self._camera_worker.set_pipeline_busy(False)
+
+        def _err(msg: str) -> None:
+            if self._camera_worker is not None:
+                self._camera_worker.set_pipeline_busy(False)
+            self.error_occurred.emit(f"即時管線運算錯誤：{msg}")
+
+        self.tasks.submit("pipeline", _work, _done, _err, serialize=True)
+
+    def capture_image_file(self, path: str | Path) -> None:
+        """Capture and save the current (pipeline-adjusted) image to bmp/jpg/jpeg/png/tif/tiff."""
+        img = (
+            self.state.processed_image
+            if self.state.processed_image is not None
+            else self.state.source_image
+        )
+        if img is None:
+            self.error_occurred.emit("尚無可擷取的影像，請先開啟 UVC Camera 或載入影像。")
+            return
+        try:
+            saved = save_image(img, path)
+            self.status_message.emit(f"已擷取並儲存影像：{saved.name}")
+        except Exception as exc:  # noqa: BLE001
+            self.error_occurred.emit(f"擷取圖片失敗：{exc}")
 
     def load_image(self, path: str | Path) -> None:
+        if self.is_camera_running:
+            self.stop_camera()
         try:
             img = self.loader_registry.load(path)
         except Exception as exc:  # noqa: BLE001

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QColor
+from PySide6.QtGui import QAction, QCloseEvent, QColor
+from PySide6.QtMultimedia import QMediaDevices
 from PySide6.QtWidgets import (
     QComboBox,
     QDockWidget,
@@ -14,6 +16,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QMainWindow,
     QMessageBox,
+    QPushButton,
     QSlider,
     QSplitter,
     QToolBar,
@@ -27,6 +30,12 @@ from iq_ap.app.state import ROIMode
 from iq_ap.core.image_buffer import ImageBuffer
 from iq_ap.core.pipeline import PipelineConfig
 from iq_ap.core.roi import SNRROI, ColorCheckerROI, RectROI
+from iq_ap.io.camera_service import (
+    DEFAULT_UVC_RESOLUTION,
+    UVC_RESOLUTIONS,
+    CameraDeviceInfo,
+    probe_cameras_opencv,
+)
 from iq_ap.ui.help_dialog import HelpDialog
 from iq_ap.ui.image_viewer import ImageViewer
 from iq_ap.ui.metrics_panel import MetricsPanel
@@ -34,10 +43,26 @@ from iq_ap.ui.param_panel import ParamPanel
 from iq_ap.ui.pipeline_panel import PipelinePanel
 
 
+def detect_uvc_cameras() -> list[CameraDeviceInfo]:
+    """List available UVC cameras using QtMultimedia friendly names with OpenCV fallback."""
+    qt_inputs = QMediaDevices.videoInputs()
+    if qt_inputs:
+        return [
+            CameraDeviceInfo(index=i, name=dev.description() or f"UVC Camera {i}")
+            for i, dev in enumerate(qt_inputs)
+        ]
+    return probe_cameras_opencv(max_index=4)
+
+
 class MainWindow(QMainWindow):
     """Primary desktop window for IQ_AP."""
 
-    def __init__(self, controller: AppController | None = None) -> None:
+    def __init__(
+        self,
+        controller: AppController | None = None,
+        *,
+        auto_scan_cameras: bool = True,
+    ) -> None:
         super().__init__()
         self.controller = controller or AppController(parent=self)
         self.setWindowTitle(f"IQ_AP v{__version__} — 影像調整與品質測試工具")
@@ -54,6 +79,8 @@ class MainWindow(QMainWindow):
         self._wire_signals()
 
         self.pipeline_panel.sync_config(self.controller.state.pipeline_config, select_row=0)
+        if auto_scan_cameras:
+            self.refresh_cameras()
 
     def _build_left_dock(self) -> None:
         dock = QDockWidget("調整管線與參數", self)
@@ -155,6 +182,41 @@ class MainWindow(QMainWindow):
         self.combo_roi.currentIndexChanged.connect(self._on_roi_combo_changed)
         tb.addWidget(self.combo_roi)
 
+        # Second Toolbar: UVC Camera & Capture
+        self.addToolBarBreak()
+        cam_tb = QToolBar("UVC Camera 工具列", self)
+        cam_tb.setMovable(False)
+        self.addToolBar(cam_tb)
+
+        cam_tb.addWidget(QLabel(" UVC Camera："))
+        self.combo_camera = QComboBox()
+        self.combo_camera.setMinimumWidth(200)
+        cam_tb.addWidget(self.combo_camera)
+
+        self.btn_scan_camera = QPushButton("重新掃描")
+        self.btn_scan_camera.clicked.connect(self.refresh_cameras)
+        cam_tb.addWidget(self.btn_scan_camera)
+
+        cam_tb.addWidget(QLabel(" 解析度："))
+        self.combo_cam_res = QComboBox()
+        for label, res in UVC_RESOLUTIONS:
+            self.combo_cam_res.addItem(label, userData=res)
+        default_res_idx = self.combo_cam_res.findData(DEFAULT_UVC_RESOLUTION)
+        if default_res_idx >= 0:
+            self.combo_cam_res.setCurrentIndex(default_res_idx)
+        cam_tb.addWidget(self.combo_cam_res)
+
+        self.btn_toggle_camera = QPushButton("開啟相機")
+        self.btn_toggle_camera.setMinimumWidth(84)
+        self.btn_toggle_camera.clicked.connect(self._on_toggle_camera)
+        cam_tb.addWidget(self.btn_toggle_camera)
+
+        cam_tb.addSeparator()
+
+        self.btn_capture_image = QPushButton("擷取圖片")
+        self.btn_capture_image.clicked.connect(self._on_capture_image)
+        cam_tb.addWidget(self.btn_capture_image)
+
         # File Menu
         file_menu = self.menuBar().addMenu("檔案(&F)")
         file_menu.addAction(act_open)
@@ -187,6 +249,7 @@ class MainWindow(QMainWindow):
         ctrl.pipeline_changed.connect(self._on_pipeline_changed)
         ctrl.roi_changed.connect(self._refresh_roi_overlay)
         ctrl.folder_loaded.connect(self._on_folder_loaded)
+        ctrl.camera_state_changed.connect(self._on_camera_state_changed)
         ctrl.status_message.connect(self.statusBar().showMessage)
         ctrl.error_occurred.connect(lambda msg: QMessageBox.warning(self, "IQ_AP 提示", msg))
 
@@ -275,10 +338,56 @@ class MainWindow(QMainWindow):
             self,
             "匯出處理後影像",
             "output.png",
-            "PNG (*.png);;TIFF (*.tiff);;JPEG (*.jpg);;BMP (*.bmp)",
+            "PNG (*.png);;JPEG (*.jpg *.jpeg);;BMP (*.bmp);;TIFF (*.tif *.tiff)",
         )
         if path:
             self.controller.export_processed_image(path)
+
+    def refresh_cameras(self) -> None:
+        prev = self.combo_camera.currentData()
+        self.combo_camera.clear()
+        devices = detect_uvc_cameras()
+        if not devices:
+            self.combo_camera.addItem("（未偵測到 UVC Camera）", userData=None)
+            return
+        for dev in devices:
+            self.combo_camera.addItem(dev.display_name, userData=dev.index)
+        if prev is not None:
+            idx = self.combo_camera.findData(prev)
+            if idx >= 0:
+                self.combo_camera.setCurrentIndex(idx)
+
+    def _on_toggle_camera(self) -> None:
+        if self.controller.is_camera_running:
+            self.controller.stop_camera()
+            return
+        cam_idx = self.combo_camera.currentData()
+        if cam_idx is None:
+            QMessageBox.information(self, "UVC Camera 提示", "目前未偵測到可用的 UVC Camera。")
+            return
+        res = self.combo_cam_res.currentData() or DEFAULT_UVC_RESOLUTION
+        self.controller.start_camera(int(cam_idx), tuple(res))
+
+    def _on_camera_state_changed(self, running: bool, _info: str) -> None:
+        self.combo_camera.setEnabled(not running)
+        self.combo_cam_res.setEnabled(not running)
+        self.btn_scan_camera.setEnabled(not running)
+        self.btn_toggle_camera.setText("關閉相機" if running else "開啟相機")
+
+    def _on_capture_image(self) -> None:
+        default_name = f"capture_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "擷取並儲存圖片",
+            default_name,
+            "PNG (*.png);;JPEG (*.jpg *.jpeg);;BMP (*.bmp);;TIFF (*.tif *.tiff)",
+        )
+        if path:
+            self.controller.capture_image_file(path)
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        self.controller.stop_camera()
+        super().closeEvent(event)
 
     def _on_load_preset(self) -> None:
         path, _ = QFileDialog.getOpenFileName(

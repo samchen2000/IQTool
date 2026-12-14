@@ -286,6 +286,32 @@ class SNRROI:
         patch.overridden = True
         return patch
 
+    def bounding_rect(self) -> RectROI:
+        """Return the axis-aligned bounding rectangle of the SNR strip."""
+        xs = [pt[0] for pt in self.corners]
+        ys = [pt[1] for pt in self.corners]
+        x0, x1 = min(xs), max(xs)
+        y0, y1 = min(ys), max(ys)
+        return RectROI(x=x0, y=y0, width=max(12.0, x1 - x0), height=max(8.0, y1 - y0))
+
+    def set_rect(self, rect: RectROI, *, respect_overrides: bool = True) -> list[PatchROI]:
+        """Update SNRROI as an axis-aligned rectangle (no perspective skew) and recompute 6 patches."""
+        x0, y0 = float(rect.x), float(rect.y)
+        w = max(24.0, float(rect.width))
+        h = max(12.0, float(rect.height))
+        prev = self.bounding_rect()
+        dx = x0 - prev.x
+        dy = y0 - prev.y
+        pure_translation = abs(w - prev.width) < 1e-6 and abs(h - prev.height) < 1e-6
+
+        self.corners = [(x0, y0), (x0 + w, y0), (x0 + w, y0 + h), (x0, y0 + h)]
+        if pure_translation and respect_overrides:
+            for p in self.patches:
+                if p.overridden:
+                    p.cx += dx
+                    p.cy += dy
+        return self.recompute_patches(respect_overrides=respect_overrides)
+
     def reset_patch_overrides(self) -> list[PatchROI]:
         """Clear all per-patch overrides and recompute all 6 patches from the 4 corners."""
         return self.recompute_patches(respect_overrides=False)

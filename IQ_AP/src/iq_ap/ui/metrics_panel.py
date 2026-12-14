@@ -173,7 +173,7 @@ class MetricsPanel(QWidget):
 
         self.cc_table = QTableWidget(0, 6)
         self.cc_table.setHorizontalHeaderLabels(
-            ["#", "名稱", "量測 RGB", "標準 RGB", "ΔE00", "ΔE76"]
+            ["#", "名稱", "量測 RGB", "標準 RGB", "ΔE00", "ΔCab"]
         )
         self.cc_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         v.addWidget(self.cc_table, stretch=1)
@@ -558,7 +558,7 @@ class MetricsPanel(QWidget):
             s = cc.summary
             self.lbl_cc_summary.setText(
                 f"平均 ΔE00：{s['mean_delta_e_00']:.2f} | 最大 ΔE00：{s['max_delta_e_00']:.2f} | "
-                f"平均 ΔE76：{s['mean_delta_e_76']:.2f} | 灰階白平衡誤差：{s['wb_neutral_chroma_err']:.2f} | "
+                f"平均 ΔCab：{s['mean_delta_c_ab']:.2f} | 灰階白平衡誤差：{s['wb_neutral_chroma_err']:.2f} | "
                 f"飽和度：{s['saturation_pct']:.1f}%"
             )
             rows = cc.tables.get("patches", [])
@@ -571,7 +571,7 @@ class MetricsPanel(QWidget):
                     f"{row['meas_r']:.0f},{row['meas_g']:.0f},{row['meas_b']:.0f}",
                     f"{row['ref_r']},{row['ref_g']},{row['ref_b']}",
                     f"{row['delta_e_00']:.2f}",
-                    f"{row['delta_e_76']:.2f}",
+                    f"{row['delta_c_ab']:.2f}",
                 ]
                 for c_idx, text in enumerate(vals):
                     self.cc_table.setItem(r_idx, c_idx, QTableWidgetItem(text))

@@ -23,7 +23,12 @@ def _get_qapp() -> QApplication:
 
 def test_main_window_end_to_end_smoke(tmp_path: Path) -> None:
     app = _get_qapp()
-    win = MainWindow()
+    win = MainWindow(auto_scan_cameras=False)
+
+    # Verify UVC Camera resolution dropdown has the 3 required sizes with 1920x1080 default
+    res_items = [win.combo_cam_res.itemData(i) for i in range(win.combo_cam_res.count())]
+    assert res_items == [(2592, 1944), (1920, 1080), (1280, 720)]
+    assert win.combo_cam_res.currentData() == (1920, 1080)
 
     # Save a synthetic ColorChecker chart and load it via AppController
     chart_img, _ = make_colorchecker_chart(360, 240)
@@ -87,6 +92,16 @@ def test_main_window_end_to_end_smoke(tmp_path: Path) -> None:
     for unit in ("cy/px", "LW/PH", "lp/mm"):
         win.metrics_panel.combo_sfr_unit.setCurrentText(unit)
         app.processEvents()
+
+    # Exercise live UVC frame ingestion -> Pipeline -> IQ Metrics -> Capture to .bmp/.jpg/.tiff
+    win.controller.ingest_live_frame(chart_img, fps=30.0)
+    win.controller.tasks.wait_for_done(5000)
+    app.processEvents()
+    assert win.controller.state.processed_image is not None
+
+    cap_path = tmp_path / "uvc_capture.tif"
+    win.controller.capture_image_file(cap_path)
+    assert cap_path.exists() and cap_path.stat().st_size > 0
 
     win.close()
     app.processEvents()

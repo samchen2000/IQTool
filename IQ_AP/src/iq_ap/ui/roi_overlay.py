@@ -322,7 +322,7 @@ class ROIOverlayManager:
         self._u_roi: UniformityROI | None = None
 
         self._snr_roi: SNRROI | None = None
-        self._snr_poly: QGraphicsPolygonItem | None = None
+        self._snr_box: _DraggableRectBox | None = None
         self._snr_handles: list[_DraggableCornerHandle] = []
         self._snr_patch_items: list[_DraggablePatchItem] = []
         self._selected_snr_patch_id: int = 19
@@ -345,7 +345,7 @@ class ROIOverlayManager:
         self._cc_patch_items.clear()
         self._u_roi = None
         self._snr_roi = None
-        self._snr_poly = None
+        self._snr_box = None
         self._snr_handles.clear()
         self._snr_patch_items.clear()
         self._dist_roi = None
@@ -520,16 +520,25 @@ class ROIOverlayManager:
             self._on_uniformity_changed(self._u_roi)
 
     def show_snr_roi(self, snr_roi: SNRROI, selected_patch_id: int = 19) -> None:
+        """Display SNR (#19-#24) as a movable, stretchable axis-aligned rectangle (no perspective skew)."""
         self.clear()
         self._snr_roi = snr_roi
         self._selected_snr_patch_id = selected_patch_id
 
-        poly = QGraphicsPolygonItem(QPolygonF([QPointF(x, y) for x, y in snr_roi.corners]))
-        poly.setPen(QPen(QColor(80, 220, 255), 2.0, Qt.PenStyle.DashLine))
-        poly.setZValue(20)
-        self.scene.addItem(poly)
-        self._items.append(poly)
-        self._snr_poly = poly
+        rect = snr_roi.bounding_rect()
+        snr_roi.set_rect(rect, respect_overrides=True)
+        c = QColor(80, 220, 255)
+
+        box = _DraggableRectBox(
+            rect.x, rect.y, rect.width, rect.height, c, self._handle_snr_box_moved
+        )
+        self.scene.addItem(box)
+        self._items.append(box)
+        self._snr_box = box
+
+        txt = QGraphicsSimpleTextItem("SNR (#19~#24)", box)
+        txt.setBrush(QBrush(c))
+        txt.setPos(4.0, -18.0)
 
         for patch in snr_roi.patches:
             p_item = _DraggablePatchItem(
@@ -542,15 +551,15 @@ class ROIOverlayManager:
             self._items.append(p_item)
             self._snr_patch_items.append(p_item)
 
-        corner_colors = [
-            QColor(255, 70, 70),
-            QColor(70, 220, 70),
-            QColor(70, 140, 255),
-            QColor(255, 220, 70),
+        pts = [
+            (rect.x, rect.y),
+            (rect.x + rect.width, rect.y),
+            (rect.x + rect.width, rect.y + rect.height),
+            (rect.x, rect.y + rect.height),
         ]
-        for idx, (cx, cy) in enumerate(snr_roi.corners):
+        for idx, (cx, cy) in enumerate(pts):
             h = _DraggableCornerHandle(
-                idx, cx, cy, self._handle_snr_corner_moved, radius=7.0, color=corner_colors[idx]
+                idx, cx, cy, self._handle_snr_corner_moved, radius=7.0, color=c
             )
             self.scene.addItem(h)
             self._items.append(h)
@@ -561,16 +570,40 @@ class ROIOverlayManager:
             return
         if selected_patch_id is not None:
             self._selected_snr_patch_id = selected_patch_id
-        if self._snr_poly is not None:
-            self._snr_poly.setPolygon(QPolygonF([QPointF(x, y) for x, y in self._snr_roi.corners]))
+        rect = self._snr_roi.bounding_rect()
+        if self._snr_box is not None:
+            self._snr_box.sync_geometry_silent(rect.x, rect.y, rect.width, rect.height)
+        pts = [
+            (rect.x, rect.y),
+            (rect.x + rect.width, rect.y),
+            (rect.x + rect.width, rect.y + rect.height),
+            (rect.x, rect.y + rect.height),
+        ]
+        if len(self._snr_handles) == 4:
+            for handle, (hx, hy) in zip(self._snr_handles, pts, strict=True):
+                handle.set_position_silent(hx, hy)
         for item, patch in zip(self._snr_patch_items, self._snr_roi.patches, strict=True):
             item.sync_from_patch(patch, selected=(patch.patch_id == self._selected_snr_patch_id))
 
-    def _handle_snr_corner_moved(self, index: int, x: float, y: float) -> None:
+    def _handle_snr_box_moved(self, new_x: float, new_y: float) -> None:
         if self._snr_roi is None:
             return
-        self._snr_roi.corners[index] = (x, y)
-        self._snr_roi.recompute_patches(respect_overrides=True)
+        rect = self._snr_roi.bounding_rect()
+        self._snr_roi.set_rect(RectROI(new_x, new_y, rect.width, rect.height), respect_overrides=True)
+        self.refresh_snr_patches()
+        if self._on_snr_changed is not None:
+            self._on_snr_changed(self._snr_roi)
+
+    def _handle_snr_corner_moved(self, index: int, x: float, y: float) -> None:
+        if self._snr_roi is None or len(self._snr_handles) < 4:
+            return
+        opposite_idx = (index + 2) % 4
+        opp = self._snr_handles[opposite_idx].pos()
+        x0, x1 = min(x, float(opp.x())), max(x, float(opp.x()))
+        y0, y1 = min(y, float(opp.y())), max(y, float(opp.y()))
+        new_w = max(24.0, x1 - x0)
+        new_h = max(12.0, y1 - y0)
+        self._snr_roi.set_rect(RectROI(x0, y0, new_w, new_h), respect_overrides=True)
         self.refresh_snr_patches()
         if self._on_snr_changed is not None:
             self._on_snr_changed(self._snr_roi)

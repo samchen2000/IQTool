@@ -51,13 +51,13 @@ def test_exposure_direction() -> None:
 def test_white_balance_gains() -> None:
     op = create_default_operator_registry().get("white_balance")
     specs = {s.name: s for s in op.param_specs()}
-    assert specs["r_gain"].max_val == 6.0
-    assert specs["g_gain"].max_val == 6.0
-    assert specs["b_gain"].max_val == 6.0
+    assert specs["r_gain"].max_val == 8.0
+    assert specs["g_gain"].max_val == 8.0
+    assert specs["b_gain"].max_val == 8.0
 
     img = ImageBuffer(data=np.full((16, 16, 3), 0.1, dtype=np.float32))
-    out = op.apply(img, {"r_gain": 6.0, "g_gain": 1.0, "b_gain": 0.5})
-    assert np.allclose(out.data[:, :, 0], 0.6, atol=1e-6)
+    out = op.apply(img, {"r_gain": 8.0, "g_gain": 1.0, "b_gain": 0.5})
+    assert np.allclose(out.data[:, :, 0], 0.8, atol=1e-6)
     assert np.allclose(out.data[:, :, 1], 0.1, atol=1e-6)
     assert np.allclose(out.data[:, :, 2], 0.05, atol=1e-6)
 

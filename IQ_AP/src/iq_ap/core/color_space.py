@@ -101,6 +101,13 @@ def delta_e_76(lab1: np.ndarray, lab2: np.ndarray) -> np.ndarray:
     return np.sqrt(np.sum(diff * diff, axis=-1))
 
 
+def delta_c_ab(lab1: np.ndarray, lab2: np.ndarray) -> np.ndarray:
+    """Compute CIE Lab chromaticity difference ΔCab* = sqrt((a1 - a2)^2 + (b1 - b2)^2)."""
+    a_diff = np.asarray(lab1, dtype=np.float64)[..., 1] - np.asarray(lab2, dtype=np.float64)[..., 1]
+    b_diff = np.asarray(lab1, dtype=np.float64)[..., 2] - np.asarray(lab2, dtype=np.float64)[..., 2]
+    return np.sqrt(a_diff * a_diff + b_diff * b_diff)
+
+
 def delta_e_2000(lab1: np.ndarray, lab2: np.ndarray) -> np.ndarray:
     """Compute CIEDE2000 color difference (Sharma et al. 2005)."""
     lab1 = np.asarray(lab1, dtype=np.float64)
