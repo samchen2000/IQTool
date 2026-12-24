@@ -25,15 +25,22 @@ def srgb_to_linear(arr: np.ndarray) -> np.ndarray:
 
     Negative values are safely clamped to 0.0; values > 1.0 follow the power branch
     to preserve HDR headroom without producing NaNs.
+    Uses pure float32 in-place operations on a fresh output buffer to minimize peak RAM.
     """
-    x = np.asarray(arr, dtype=np.float32)
-    x_pos = np.maximum(x, 0.0)
-    linear = np.where(
-        x_pos <= 0.04045,
-        x_pos / 12.92,
-        np.power((x_pos + 0.055) / 1.055, 2.4),
-    )
-    return np.ascontiguousarray(linear, dtype=np.float32)
+    out = np.array(arr, dtype=np.float32, copy=True, order="C")
+    np.maximum(out, np.float32(0.0), out=out)
+    low_mask = out <= np.float32(0.04045)
+    high_mask = ~low_mask
+
+    if np.any(low_mask):
+        out[low_mask] *= np.float32(1.0 / 12.92)
+    if np.any(high_mask):
+        hi = out[high_mask]
+        hi += np.float32(0.055)
+        hi *= np.float32(1.0 / 1.055)
+        np.power(hi, np.float32(2.4), out=hi)
+        out[high_mask] = hi
+    return out
 
 
 def linear_to_srgb(arr: np.ndarray) -> np.ndarray:
@@ -41,15 +48,22 @@ def linear_to_srgb(arr: np.ndarray) -> np.ndarray:
 
     Negative values are safely clamped to 0.0; values > 1.0 follow the power branch
     to preserve HDR headroom without producing NaNs.
+    Uses pure float32 in-place operations on a fresh output buffer to minimize peak RAM.
     """
-    x = np.asarray(arr, dtype=np.float32)
-    x_pos = np.maximum(x, 0.0)
-    srgb = np.where(
-        x_pos <= 0.0031308,
-        x_pos * 12.92,
-        1.055 * np.power(x_pos, 1.0 / 2.4) - 0.055,
-    )
-    return np.ascontiguousarray(srgb, dtype=np.float32)
+    out = np.array(arr, dtype=np.float32, copy=True, order="C")
+    np.maximum(out, np.float32(0.0), out=out)
+    low_mask = out <= np.float32(0.0031308)
+    high_mask = ~low_mask
+
+    if np.any(low_mask):
+        out[low_mask] *= np.float32(12.92)
+    if np.any(high_mask):
+        hi = out[high_mask]
+        np.power(hi, np.float32(1.0 / 2.4), out=hi)
+        hi *= np.float32(1.055)
+        hi -= np.float32(0.055)
+        out[high_mask] = hi
+    return out
 
 
 def ensure_transfer(image: ImageBuffer, target: TransferFunction) -> ImageBuffer:

@@ -94,10 +94,13 @@ def test_main_window_end_to_end_smoke(tmp_path: Path) -> None:
         app.processEvents()
 
     # Exercise live UVC frame ingestion -> Pipeline -> IQ Metrics -> Capture to .bmp/.jpg/.tiff
-    win.controller.ingest_live_frame(chart_img, fps=30.0)
-    win.controller.tasks.wait_for_done(5000)
-    app.processEvents()
+    for _ in range(5):
+        win.controller.ingest_live_frame(chart_img, fps=30.0)
+        win.controller.tasks.wait_for_done(5000)
+        app.processEvents()
     assert win.controller.state.processed_image is not None
+    assert win.controller.state.preview_proxy is None
+    assert len(win.controller.tasks._in_flight) == 0
 
     cap_path = tmp_path / "uvc_capture.tif"
     win.controller.capture_image_file(cap_path)

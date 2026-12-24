@@ -88,6 +88,7 @@ class AppController(QObject):
     ) -> None:
         """Start streaming frames from a UVC camera into the live Pipeline & Viewer."""
         self.stop_camera()
+        self.pipeline.clear_cache()
         self._camera_first_frame = True
         worker = CameraWorker(
             camera_service=self.camera_service,
@@ -113,6 +114,7 @@ class AppController(QObject):
         if worker is not None:
             worker.stop()
             worker.wait(1500)
+            self.pipeline.clear_cache()
             self.camera_state_changed.emit(False, "未開啟")
             self.status_message.emit("已關閉 UVC Camera")
 
@@ -133,7 +135,7 @@ class AppController(QObject):
         self._image_counter += 1
         self.state.source_image = frame
         self.state.source_path = None
-        self.state.preview_proxy = build_preview_proxy(frame, max_edge=1600)
+        self.state.preview_proxy = None
 
         if self._camera_first_frame or size_changed:
             self._camera_first_frame = False
@@ -353,9 +355,12 @@ class AppController(QObject):
         )
         cfg_snapshot = self.state.pipeline_config.clone()
         token = f"img_{self._image_counter}_{'proxy' if use_proxy else 'full'}"
+        cache_enabled = not self.is_camera_running
 
         def _work() -> tuple[ImageBuffer, dict[str, Any]]:
-            out = self.pipeline.run(src_run, cfg_snapshot, image_token=token, use_cache=True)
+            out = self.pipeline.run(
+                src_run, cfg_snapshot, image_token=token, use_cache=cache_enabled
+            )
             hist = compute_histogram(out, bins=256)
             return out, hist
 

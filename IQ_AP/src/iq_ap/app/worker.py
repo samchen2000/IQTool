@@ -36,16 +36,23 @@ class FunctionWorker(QRunnable):
         self.kwargs = kwargs
 
     def run(self) -> None:
-        if self._should_run is not None and not self._should_run():
-            self.signals.finished.emit(self.job_id, None)
-            return
         try:
-            result = self.fn(*self.args, **self.kwargs)
-        except Exception as exc:  # noqa: BLE001
-            tb = traceback.format_exc(limit=4)
-            self.signals.error.emit(self.job_id, f"{exc}\n{tb}")
-            return
-        self.signals.finished.emit(self.job_id, result)
+            if self._should_run is not None and not self._should_run():
+                self.signals.finished.emit(self.job_id, None)
+                return
+            try:
+                result = self.fn(*self.args, **self.kwargs)
+            except Exception as exc:  # noqa: BLE001
+                tb = traceback.format_exc(limit=4)
+                self.signals.error.emit(self.job_id, f"{exc}\n{tb}")
+                return
+            self.signals.finished.emit(self.job_id, result)
+        finally:
+            # Release captured closures/ImageBuffers immediately after worker finishes
+            self.fn = None  # type: ignore[assignment]
+            self._should_run = None
+            self.args = ()
+            self.kwargs = {}
 
 
 class AsyncTaskManager(QObject):
@@ -96,7 +103,16 @@ class AsyncTaskManager(QObject):
         def _cleanup() -> None:
             pair = self._in_flight.pop(key, None)
             if pair is not None:
-                pair[1].deleteLater()
+                sig = pair[1]
+                try:
+                    sig.finished.disconnect(_handle_done)
+                except RuntimeError:
+                    pass
+                try:
+                    sig.error.disconnect(_handle_err)
+                except RuntimeError:
+                    pass
+                sig.deleteLater()
 
         def _handle_done(done_id: int, payload: Any) -> None:
             _cleanup()

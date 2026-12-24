@@ -80,6 +80,30 @@
 #### 4. 在"ROI 疊圖"中"SNR(ColorCheck #19~#24)" 
 - 取消任意變性,改可拖曳拉伸.
 #### 5. 請遵守"AGENTS.md"的規範.
+
+### 提示詞修改項目(6)
+在"IQ_AP" 資料夾中.
+1. 出現錯誤視窗訊息:
+"
+即時管線運算錯誤：Unable to allocate 13.3 MiB for an array with shape (1080, 1080, 3) and data type float32
+Traceback (most recent call last):
+  File "D:\IQ app\python\IQTool\IQ_AP\src\iq_ap\app\worker.py", line 43, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\IQ app\python\IQTool\IQ_AP\src\iq_ap\app\controller.py", line 147, in _work
+    out = self.pipeline.run(frame, cfg_snapshot, use_cache=False)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\IQ app\python\IQTool\IQ_AP\src\iq_ap\core\pipeline.py", line 155, in run
+    current = ensure_transfer(current, desired_transfer)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\IQ app\python\IQTool\IQ_AP\src\iq_ap\core\color_space.py", line 60, in ensure_transfer
+    converted = srgb_to_linear(image.data)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+numpy.core._exceptions._ArrayMemoryError: Unable to allocate 13.3 MiB for an array with shape (1080, 1080, 3) and data type float32
+"
+請幫我確認是否可以修改
+2. 請遵守"AGENTS.md"的規範.
+
 ## Release note
 
 ## 總結
