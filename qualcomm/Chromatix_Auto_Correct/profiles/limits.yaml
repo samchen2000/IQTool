@@ -1,0 +1,177 @@
+# profiles/limits.yaml — QCS6490 (Spectra 570 / Chromatix 7) ISP 參數安全上下限定義
+# 警告：依據 AGENTS.md 規範，嚴禁任意修改此檔案中的安全上下限，除非使用者明確指示並確認風險。
+
+schema_version: "1.0"
+platform: "QCS6490_Spectra570"
+
+modules:
+  ynr10_ope:
+    display_name: "YNR 1.0 (Luma Noise Reduction - OPE)"
+    xml_glob: "*ynr10_ope*.xml"
+    trigger_type: "gain"
+    description: "亮度降噪模組（Y-Channel Noise Reduction），過度提高會造成畫面塗抹與 MTF50 下降。"
+    params:
+      denoise_weight:
+        xml_tag: "denoise_weight"
+        type: "float"
+        min: 0.0
+        max: 1.0
+        step: 0.05
+        default: 0.50
+        description: "整體亮度降噪混合權重 (0.0=關閉, 1.0=最大降噪)"
+      luma_noise_scale:
+        xml_tag: "luma_noise_scale"
+        type: "float"
+        min: 0.1
+        max: 4.0
+        step: 0.1
+        default: 1.0
+        description: "亮度雜訊估計縮放係數"
+      edge_softness:
+        xml_tag: "edge_softness"
+        type: "float"
+        min: 0.0
+        max: 1.0
+        step: 0.05
+        default: 0.35
+        description: "邊緣平滑度（過高易導致細節糊化）"
+      detail_enhance_gain:
+        xml_tag: "detail_enhance_gain"
+        type: "float"
+        min: 0.0
+        max: 2.0
+        step: 0.05
+        default: 1.0
+        description: "降噪後高頻細節補償增益"
+
+  anr10_ope:
+    display_name: "ANR 1.0 (Adaptive Noise Reduction - OPE)"
+    xml_glob: "*anr10_ope*.xml"
+    trigger_type: "gain"
+    description: "自適應空域降噪模組，兼顧亮度與色度雜訊抑制。"
+    params:
+      luma_filter_strength:
+        xml_tag: "luma_filter_strength"
+        type: "float"
+        min: 0.0
+        max: 1.0
+        step: 0.05
+        default: 0.45
+        description: "亮度濾波強度"
+      chroma_filter_strength:
+        xml_tag: "chroma_filter_strength"
+        type: "float"
+        min: 0.0
+        max: 1.0
+        step: 0.05
+        default: 0.55
+        description: "色度濾波強度（抑制彩色斑點雜訊）"
+      blend_weight:
+        xml_tag: "blend_weight"
+        type: "float"
+        min: 0.0
+        max: 1.0
+        step: 0.05
+        default: 0.50
+        description: "降噪前後影像混合權重"
+
+  asf30_ipe:
+    display_name: "ASF 3.0 (Adaptive Spatial Filter / Sharpening - IPE)"
+    xml_glob: "*asf30_ipe*.xml"
+    trigger_type: "gain"
+    description: "自適應銳化濾波模組，過度提高會產生白邊（Overshoot）與雜訊放大。"
+    params:
+      sharp_amt:
+        xml_tag: "sharp_amt"
+        type: "float"
+        min: 0.0
+        max: 8.0
+        step: 0.25
+        default: 2.0
+        description: "銳化強度係數"
+      clamp_ul:
+        xml_tag: "clamp_ul"
+        type: "float"
+        min: 0.0
+        max: 128.0
+        step: 2.0
+        default: 32.0
+        description: "正邊緣過衝（Overshoot）上限保護"
+      clamp_ll:
+        xml_tag: "clamp_ll"
+        type: "float"
+        min: -128.0
+        max: 0.0
+        step: 2.0
+        default: -32.0
+        description: "負邊緣下衝（Undershoot）下限保護"
+      radial_gain_scale:
+        xml_tag: "radial_gain_scale"
+        type: "float"
+        min: 0.5
+        max: 2.0
+        step: 0.05
+        default: 1.0
+        description: "邊角徑向銳化補償倍率"
+
+  cc13_ipe:
+    display_name: "CC 1.3 (Color Correction Matrix - IPE)"
+    xml_glob: "*cc13_ipe*.xml"
+    trigger_type: "lux"
+    description: "色彩校正矩陣模組（依據 Lux / CCT 觸發）。"
+    params:
+      saturation_boost:
+        xml_tag: "saturation_boost"
+        type: "float"
+        min: 0.5
+        max: 1.5
+        step: 0.02
+        default: 1.0
+        description: "整體色彩飽和度增益"
+      c_rr:
+        xml_tag: "c_rr"
+        type: "float"
+        min: 0.5
+        max: 2.5
+        step: 0.05
+        default: 1.0
+        description: "CCM R->R 對角元素"
+      c_gg:
+        xml_tag: "c_gg"
+        type: "float"
+        min: 0.5
+        max: 2.5
+        step: 0.05
+        default: 1.0
+        description: "CCM G->G 對角元素"
+      c_bb:
+        xml_tag: "c_bb"
+        type: "float"
+        min: 0.5
+        max: 2.5
+        step: 0.05
+        default: 1.0
+        description: "CCM B->B 對角元素"
+
+  tf10_ipe:
+    display_name: "TF 1.0 (Temporal Filter / MFNR - IPE)"
+    xml_glob: "*tf10_ipe*.xml"
+    trigger_type: "gain"
+    description: "時域降噪模組（Temporal Filter），過高會造成動態殘影（Ghosting）。"
+    params:
+      blend_factor:
+        xml_tag: "blend_factor"
+        type: "float"
+        min: 0.0
+        max: 0.95
+        step: 0.05
+        default: 0.50
+        description: "時域累積混合係數"
+      motion_thresh:
+        xml_tag: "motion_thresh"
+        type: "float"
+        min: 1.0
+        max: 64.0
+        step: 1.0
+        default: 16.0
+        description: "動態偵測門檻值"

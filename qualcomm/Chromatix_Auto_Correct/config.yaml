@@ -1,0 +1,43 @@
+# config.yaml — QCS6490 (Qualcomm Linux / Yocto) IQ 自動化調校全域設定範本
+
+host:
+  # Qualcomm Chromatix 7 ParameterParser 執行檔路徑
+  # Linux 範例: /opt/qualcomm/Chromatix7/ParameterParser
+  # Windows 範例: C:/Qualcomm/Chromatix7/ParameterParser.exe
+  parameter_parser_bin: "C:/Qualcomm/Chromatix7/ParameterParser.exe"
+  chromatix_project_dir: "./chromatix_projects/imx577_qcs6490"
+  output_bin_dir: "./build_out"
+  backup_dir: "./backups"
+  capture_dir: "./captures"
+  limits_file: "./profiles/limits.yaml"
+  # 預設 Chromatix 專案名稱 (-n 參數)
+  project_name: "Default"
+
+target:
+  # 指定 ADB 裝置序號；留空表示使用唯一連線裝置
+  adb_serial: ""
+  sensor_bin_name: "com.qti.tuned.imx577.bin"
+  camera_lib_path: "/usr/lib/camera"
+  service_name: "qmmf-server"
+  remount_rw: true
+  # 重啟服務後監控 journalctl 是否有 CamX/CHI 載入錯誤的秒數
+  journal_monitor_sec: 3.0
+  # GStreamer qtiqmmfsrc 拍圖設定
+  capture_width: 1920
+  capture_height: 1080
+  capture_format: "NV12"
+  # 拍圖前跳過幀數（等待 3A 收斂，建議 15~20 幀）
+  warmup_frames: 15
+  remote_tmp_dir: "/tmp/iq_cli_capture"
+
+evaluation:
+  # 灰階 SNR ROI（相對影像寬高的正規化座標 [x, y, w, h]，0.0~1.0）
+  snr_roi_norm: [0.35, 0.35, 0.30, 0.30]
+  # 斜邊 MTF50 ROI（相對影像寬高的正規化座標 [x, y, w, h]，0.0~1.0）
+  mtf_roi_norm: [0.20, 0.20, 0.25, 0.25]
+  # AGENTS.md 安全紅線：MTF50 相較 Baseline 最大允許下降比例 (15%)
+  max_mtf_drop_ratio: 0.15
+
+logging:
+  log_file: "./logs/iq_cli.log"
+  level: "DEBUG"
