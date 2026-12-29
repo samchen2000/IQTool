@@ -1,0 +1,22 @@
+{
+  "name": "03_電影級史詩與大片過場",
+  "category": "Style",
+  "description": "搭配 Veo 3 空拍與建築運鏡：弦樂、法國號與低頻脈動漸層堆疊。",
+  "format_mode": "structured",
+  "genre": "Cinematic orchestral hybrid trailer",
+  "genre_extra": "score",
+  "moods": ["Awe-inspiring", "Heroic"],
+  "mood_extra": "spacious",
+  "instruments": ["Sweeping lush strings", "Warm French horns", "Deep cinematic taiko hits"],
+  "instrument_extra": "subtle pulsing low analog synth drones",
+  "bpm": 80,
+  "rhythm": "slow-building dynamic hits",
+  "is_instrumental": true,
+  "vocal_style": "",
+  "vocal_language": "English",
+  "vocal_harmonies": false,
+  "mix_options": [
+    "wide concert hall reverb"
+  ],
+  "structure_extra": "clean dynamic build from soft opening to grand climax"
+}

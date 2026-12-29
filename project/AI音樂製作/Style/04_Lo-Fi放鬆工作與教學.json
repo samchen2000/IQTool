@@ -1,0 +1,23 @@
+{
+  "name": "04_Lo-Fi放鬆工作與教學",
+  "category": "Style",
+  "description": "適合深夜寫程式與技術筆記閱讀的無突波 Lo-Fi 節拍。",
+  "format_mode": "structured",
+  "genre": "Chill Lo-Fi hip hop",
+  "genre_extra": "background beat",
+  "moods": ["Relaxing", "Nostalgic", "Cozy"],
+  "mood_extra": "late-night darkroom coding vibe",
+  "instruments": ["Rhodes electric piano chords", "Mellow upright bassline", "Vinyl crackle texture", "Brushed jazz snare groove"],
+  "instrument_extra": "seventh chords",
+  "bpm": 82,
+  "rhythm": "relaxed swung groove",
+  "is_instrumental": true,
+  "vocal_style": "",
+  "vocal_language": "English",
+  "vocal_harmonies": false,
+  "mix_options": [
+    "smooth loop-friendly arrangement with no sudden loudness spikes",
+    "warm analog warmth and spacious reverb"
+  ],
+  "structure_extra": "seamless loop feel"
+}

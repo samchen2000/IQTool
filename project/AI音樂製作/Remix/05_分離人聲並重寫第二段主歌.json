@@ -1,0 +1,17 @@
+{
+  "name": "05_分離人聲並重寫第二段主歌",
+  "category": "Remix",
+  "preset_type": "stem_rewrite",
+  "description": "獨立人聲軌，並改寫指定段落歌詞情緒。",
+  "from_vocal": "",
+  "to_vocal": "",
+  "from_instrument": "",
+  "to_instrument": "",
+  "start_time": "",
+  "end_time": "",
+  "target_section": "verse two",
+  "target_genre": "a softer, reflective melody",
+  "custom_note": "",
+  "english_template": "Isolate the vocal stem and rewrite verse two into a softer, reflective melody.",
+  "zh_description": "獨立取出人聲軌，並將第二段主歌改寫為更柔和內斂的旋律。"
+}

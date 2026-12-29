@@ -1,0 +1,17 @@
+{
+  "name": "04_曲風翻轉保留旋律",
+  "category": "Remix",
+  "preset_type": "genre_flip",
+  "description": "保留原主旋律，將特定段落轉換為全新曲風。",
+  "from_vocal": "",
+  "to_vocal": "",
+  "from_instrument": "",
+  "to_instrument": "",
+  "start_time": "",
+  "end_time": "",
+  "target_section": "acoustic chorus",
+  "target_genre": "high-energy synthwave breakdown",
+  "custom_note": "keeping the original melody",
+  "english_template": "Flip this acoustic chorus into a high-energy synthwave breakdown, keeping the original melody.",
+  "zh_description": "保留原旋律，將副歌轉換為高能量的合成器浪潮曲風。"
+}

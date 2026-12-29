@@ -1,0 +1,22 @@
+{
+  "name": "06_完整人聲歌曲_雨夜回家",
+  "category": "Style",
+  "description": "溫暖獨立流行搖滾，適合搭配歌詞編輯器製作完整歌曲。",
+  "format_mode": "structured",
+  "genre": "Warm indie pop-rock",
+  "genre_extra": "song about finishing a late-night engineering project and walking home under the city rain",
+  "moods": ["Nostalgic", "Hopeful"],
+  "mood_extra": "warm",
+  "instruments": ["Steady acoustic drums", "Clean electric guitar arpeggios", "Warm electric bass"],
+  "instrument_extra": "",
+  "bpm": 96,
+  "rhythm": "steady acoustic backbeat",
+  "is_instrumental": false,
+  "vocal_style": "Clear, expressive male vocals",
+  "vocal_language": "繁體中文 (Traditional Chinese)",
+  "vocal_harmonies": true,
+  "mix_options": [
+    "warm analog warmth and spacious reverb"
+  ],
+  "structure_extra": "quiet piano intro, intimate first verse, uplifting anthemic chorus, gentle guitar bridge, warm fading outro"
+}

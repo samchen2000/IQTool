@@ -1,0 +1,17 @@
+{
+  "name": "01_更換主唱與樂器",
+  "category": "Remix",
+  "preset_type": "swap",
+  "description": "保留既有旋律，更換主唱性別並替換主要伴奏樂器。",
+  "from_vocal": "female",
+  "to_vocal": "male",
+  "from_instrument": "acoustic guitar",
+  "to_instrument": "smooth jazz saxophone",
+  "start_time": "0:00",
+  "end_time": "0:30",
+  "target_section": "verse two",
+  "target_genre": "high-energy synthwave breakdown",
+  "custom_note": "Keep the rest of the track locked.",
+  "english_template": "Change the vocalist from female to male and swap the acoustic guitar for a smooth jazz saxophone.",
+  "zh_description": "將女聲改為男聲，並把木吉他換成柔順的爵士薩克斯風。"
+}

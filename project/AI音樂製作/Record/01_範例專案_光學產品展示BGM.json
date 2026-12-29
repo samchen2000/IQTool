@@ -1,0 +1,32 @@
+{
+  "project_name": "範例專案_光學產品展示BGM",
+  "updated_at": "2026-12-28 17:15:00",
+  "input_mode": "text",
+  "reference_audio_path": "",
+  "reference_image_path": "",
+  "reference_note": "",
+  "prompt_config": {
+    "format_mode": "structured",
+    "genre": "Uplifting corporate tech-electronic",
+    "genre_extra": "background music",
+    "moods": ["Innovative", "Uplifting"],
+    "mood_extra": "bright, precise, forward-moving",
+    "instruments": ["Muted electric guitar plucks", "Optimistic marimba", "Shimmering synthesizer arpeggios"],
+    "instrument_extra": "tight modern electronic percussion",
+    "bpm": 115,
+    "rhythm": "tight modern electronic percussion",
+    "is_instrumental": true,
+    "vocal_style": "",
+    "vocal_language": "English",
+    "vocal_harmonies": false,
+    "mix_options": [
+      "crystal-clear studio production with balanced low end",
+      "clean modern mix leaving generous mid-range space for voiceover"
+    ],
+    "structure_extra": "steady energetic progression suitable for product reveal"
+  },
+  "manual_prompt_locked": false,
+  "manual_prompt_text": "",
+  "lyrics_language": "繁體中文 (Traditional Chinese)",
+  "lyric_sections": []
+}

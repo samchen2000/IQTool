@@ -1,0 +1,31 @@
+{
+  "format_mode": "structured",
+  "genre": "Smooth jazz trio",
+  "genre_extra": "background beat",
+  "moods": [
+    "Nostalgic",
+    "Cozy",
+    "Relaxing"
+  ],
+  "mood_extra": "late-night darkroom coding vibe",
+  "instruments": [
+    "Rhodes electric piano chords",
+    "Mellow upright bassline",
+    "Vinyl crackle texture",
+    "Brushed jazz snare groove"
+  ],
+  "instrument_extra": "seventh chords",
+  "bpm": 82,
+  "rhythm": "driving four-on-the-floor beat",
+  "is_instrumental": false,
+  "vocal_style": "",
+  "vocal_language": "English",
+  "vocal_harmonies": false,
+  "mix_options": [
+    "smooth loop-friendly arrangement with no sudden loudness spikes",
+    "warm analog warmth and spacious reverb"
+  ],
+  "structure_extra": "seamless loop feel",
+  "name": "07_女聲輕鬆慵懶曲風",
+  "category": "Style"
+}

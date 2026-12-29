@@ -1,0 +1,23 @@
+{
+  "name": "01_寫實情感短劇配樂",
+  "category": "Style",
+  "description": "適配《無聲的肩膀》15 秒短影音：前段低沉憂鬱鋼琴單音，後段加入穩定低沉節拍與共鳴。",
+  "format_mode": "structured",
+  "genre": "Cinematic emotional ambient",
+  "genre_extra": "background track",
+  "moods": ["Melancholic", "Intimate", "Resilient"],
+  "mood_extra": "heavy, realistic",
+  "instruments": ["Solo acoustic piano", "Minimalist heartbeat kick pulse", "Warm cello pad"],
+  "instrument_extra": "sparse notes gradually building around the midpoint",
+  "bpm": 72,
+  "rhythm": "sparse, unhurried phrasing",
+  "is_instrumental": true,
+  "vocal_style": "",
+  "vocal_language": "繁體中文 (Traditional Chinese)",
+  "vocal_harmonies": false,
+  "mix_options": [
+    "clean modern mix leaving generous mid-range space for voiceover",
+    "soft natural fade-out"
+  ],
+  "structure_extra": "dimly lit intimate space, subtle warm cello swell in the second half"
+}

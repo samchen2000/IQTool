@@ -1,0 +1,81 @@
+{
+  "project_name": "03_雨中騎景",
+  "updated_at": "2026-12-29 14:42:19",
+  "input_mode": "text",
+  "reference_audio_path": "",
+  "reference_image_path": "",
+  "reference_note": "",
+  "prompt_config": {
+    "format_mode": "structured",
+    "genre": "Cinematic emotional ambient",
+    "genre_extra": "background track",
+    "moods": [
+      "Melancholic",
+      "Intimate",
+      "Resilient"
+    ],
+    "mood_extra": "heavy, realistic",
+    "instruments": [
+      "Solo acoustic piano",
+      "Warm cello pad",
+      "Minimalist heartbeat kick pulse"
+    ],
+    "instrument_extra": "sparse notes gradually building around the midpoint",
+    "bpm": 72,
+    "rhythm": "sparse, unhurried phrasing",
+    "is_instrumental": false,
+    "vocal_style": "Clear, expressive male vocals",
+    "vocal_language": "繁體中文 (Traditional Chinese)",
+    "vocal_harmonies": true,
+    "mix_options": [
+      "clean modern mix leaving generous mid-range space for voiceover",
+      "soft natural fade-out"
+    ],
+    "structure_extra": "dimly lit intimate space, subtle warm cello swell in the second half"
+  },
+  "manual_prompt_locked": true,
+  "manual_prompt_text": "Cinematic emotional ambient background track. Melancholic, intimate, resilient, heavy, realistic mood and atmosphere. Tempo around 72 BPM with sparse, unhurried phrasing. Instrumentation includes Solo acoustic piano, Warm cello pad, Minimalist heartbeat kick pulse, sparse notes gradually building around the midpoint. Vocals: Clear, expressive male vocals, sung in 繁體中文 (Traditional Chinese), with subtle vocal harmonies in the chorus. Production/Mix: clean modern mix leaving generous mid-range space for voiceover, soft natural fade-out, dimly lit intimate space, subtle warm cello swell in the second half.",
+  "lyrics_language": "繁體中文 (Traditional Chinese)",
+  "lyric_sections": [
+    {
+      "tag": "[Intro]",
+      "note": "",
+      "text": ""
+    },
+    {
+      "tag": "[Verse 1]",
+      "note": "",
+      "text": "驅車二輪轉,路長紅燈多,\n東行西進,南衝北轉,\n一時雲捲天色濃,\n清風挽長空..."
+    },
+    {
+      "tag": "[Pre-Chorus]",
+      "note": "",
+      "text": "我欲加緊慛油門,\n雷鳴掩蓋引擎聲.\n聲聲響, 心心驚.\n風嘯肆意穿街,\n悶雷深擊雲門,\n萬千雨箭蓄發,\n雨急落,風狂笑..."
+    },
+    {
+      "tag": "[Chorus]",
+      "note": "",
+      "text": "急雨狂風...天難留,\n暫停避雨著雨衣.\n迎面風協雨襲身,\n雨穿沁衣...繪河山..."
+    },
+    {
+      "tag": "[Instrumental Break]",
+      "note": "",
+      "text": ""
+    },
+    {
+      "tag": "[Verse 2]",
+      "note": "",
+      "text": "風嘯肆意穿街,\n悶雷深擊雲門,\n萬千雨箭蓄發,\n雨急落,風狂笑."
+    },
+    {
+      "tag": "[Chorus]",
+      "note": "",
+      "text": "急雨狂風天難留,\n暫停避雨著雨衣.\n迎面風協雨襲身,\n雨穿沁衣繪河山."
+    },
+    {
+      "tag": "[Outro]",
+      "note": "",
+      "text": ""
+    }
+  ]
+}

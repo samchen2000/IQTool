@@ -1,0 +1,22 @@
+{
+  "name": "05_賽博龐克科幻工業風",
+  "category": "Style",
+  "description": "搭配 SAM-01 機器人模型展示：復古未來合成器與金屬打擊。",
+  "format_mode": "structured",
+  "genre": "Retro-futuristic synthwave electronic",
+  "genre_extra": "background track",
+  "moods": ["Moody", "Mechanical", "Nocturnal"],
+  "mood_extra": "cyberpunk industrial energy",
+  "instruments": ["Pulsing 1980s analog bassline", "Dark metallic percussion hits"],
+  "instrument_extra": "shimmering glass synthesizer pads and crisp gated-reverb snare",
+  "bpm": 122,
+  "rhythm": "driving four-on-the-floor beat",
+  "is_instrumental": true,
+  "vocal_style": "",
+  "vocal_language": "English",
+  "vocal_harmonies": false,
+  "mix_options": [
+    "high-gloss polished mix with crisp highs"
+  ],
+  "structure_extra": "strong rhythmic intro leading into hypnotic main groove"
+}

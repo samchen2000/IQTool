@@ -1,0 +1,46 @@
+{
+  "project_name": "夜晚的陽光",
+  "updated_at": "2026-12-28 17:38:22",
+  "input_mode": "text",
+  "reference_audio_path": "",
+  "reference_image_path": "",
+  "reference_note": "",
+  "prompt_config": {
+    "format_mode": "structured",
+    "genre": "Cinematic orchestral hybrid trailer",
+    "genre_extra": "background track",
+    "moods": [
+      "Uplifting",
+      "Hopeful"
+    ],
+    "mood_extra": "heavy, realistic",
+    "instruments": [
+      "Solo acoustic piano",
+      "Warm cello pad",
+      "Minimalist heartbeat kick pulse",
+      "Shimmering synthesizer arpeggios"
+    ],
+    "instrument_extra": "sparse notes gradually building around the midpoint",
+    "bpm": 72,
+    "rhythm": "steady acoustic backbeat",
+    "is_instrumental": true,
+    "vocal_style": "",
+    "vocal_language": "繁體中文 (Traditional Chinese)",
+    "vocal_harmonies": false,
+    "mix_options": [
+      "clean modern mix leaving generous mid-range space for voiceover",
+      "soft natural fade-out"
+    ],
+    "structure_extra": "dimly lit intimate space, subtle warm cello swell in the second half"
+  },
+  "manual_prompt_locked": false,
+  "manual_prompt_text": "Cinematic orchestral hybrid trailer background track. Uplifting, hopeful, heavy, realistic mood and atmosphere. Tempo around 72 BPM with steady acoustic backbeat. Instrumentation includes Solo acoustic piano, Warm cello pad, Minimalist heartbeat kick pulse, Shimmering synthesizer arpeggios, sparse notes gradually building around the midpoint. Vocals: instrumental only, no vocals. Production/Mix: clean modern mix leaving generous mid-range space for voiceover, soft natural fade-out, dimly lit intimate space, subtle warm cello swell in the second half.",
+  "lyrics_language": "繁體中文 (Traditional Chinese)",
+  "lyric_sections": [
+    {
+      "tag": "[Verse 1]",
+      "note": "",
+      "text": "身起的天空陰陰的,\n起身的肚子空空的,\n搖搖仍在休眠的腦袋,\n該是要準備去上班."
+    }
+  ]
+}

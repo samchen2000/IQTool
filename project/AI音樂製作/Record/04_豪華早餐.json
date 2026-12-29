@@ -1,0 +1,82 @@
+{
+  "project_name": "04_豪華早餐",
+  "updated_at": "2026-12-29 16:38:08",
+  "input_mode": "text",
+  "reference_audio_path": "",
+  "reference_image_path": "",
+  "reference_note": "",
+  "prompt_config": {
+    "format_mode": "structured",
+    "genre": "Smooth jazz trio",
+    "genre_extra": "background beat",
+    "moods": [
+      "Nostalgic",
+      "Cozy",
+      "Relaxing"
+    ],
+    "mood_extra": "late-night darkroom coding vibe",
+    "instruments": [
+      "Rhodes electric piano chords",
+      "Mellow upright bassline",
+      "Vinyl crackle texture",
+      "Brushed jazz snare groove"
+    ],
+    "instrument_extra": "seventh chords",
+    "bpm": 82,
+    "rhythm": "driving four-on-the-floor beat",
+    "is_instrumental": false,
+    "vocal_style": "",
+    "vocal_language": "English",
+    "vocal_harmonies": false,
+    "mix_options": [
+      "smooth loop-friendly arrangement with no sudden loudness spikes",
+      "warm analog warmth and spacious reverb"
+    ],
+    "structure_extra": "seamless loop feel"
+  },
+  "manual_prompt_locked": true,
+  "manual_prompt_text": "Smooth jazz trio background beat. Nostalgic, cozy, relaxing, late-night darkroom coding vibe mood and atmosphere. Tempo around 82 BPM with driving four-on-the-floor beat. Instrumentation includes Rhodes electric piano chords, Mellow upright bassline, Vinyl crackle texture, Brushed jazz snare groove, seventh chords. Vocals: clear expressive vocals, sung in English. Production/Mix: smooth loop-friendly arrangement with no sudden loudness spikes, warm analog warmth and spacious reverb, seamless loop feel.",
+  "lyrics_language": "繁體中文 (Traditional Chinese)",
+  "lyric_sections": [
+    {
+      "tag": "[Intro]",
+      "note": "",
+      "text": ""
+    },
+    {
+      "tag": "[Verse 1]",
+      "note": "",
+      "text": "蒸熟饅頭對半開,\n台糖肉醬鋪底滿。\n桂冠沙拉醬上擠,\n生菜黃瓜任我栽。"
+    },
+    {
+      "tag": "[Pre-Chorus]",
+      "note": "",
+      "text": "起風幽谷起士片,\n荷花池畔荷包蛋。\n蓋頂靜待起士融,\n泡杯咖啡享早餐。"
+    },
+    {
+      "tag": "[Chorus]",
+      "note": "",
+      "text": "一咬忘記昨日苦,\n一飲洗去昨日塵,\n千金難買清閒時,\n今日無怨赴前程."
+    },
+    {
+      "tag": "[Instrumental Break]",
+      "note": "",
+      "text": ""
+    },
+    {
+      "tag": "[Pre-Chorus]",
+      "note": "",
+      "text": "蓋頂靜待起士融,\n泡杯咖啡享早餐。"
+    },
+    {
+      "tag": "[Chorus]",
+      "note": "",
+      "text": "一咬忘記...昨日苦...\n一飲洗去...昨日塵...\n千金難買清閒時,\n今日無怨赴前程..."
+    },
+    {
+      "tag": "[Outro]",
+      "note": "",
+      "text": ""
+    }
+  ]
+}

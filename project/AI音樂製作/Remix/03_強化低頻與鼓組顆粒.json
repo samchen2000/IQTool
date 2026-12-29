@@ -1,0 +1,17 @@
+{
+  "name": "03_強化低頻與鼓組顆粒",
+  "category": "Remix",
+  "preset_type": "mix_punch",
+  "description": "提升貝斯彈性與小鼓瞬態俐落度。",
+  "from_vocal": "",
+  "to_vocal": "",
+  "from_instrument": "bass",
+  "to_instrument": "snare drum",
+  "start_time": "",
+  "end_time": "",
+  "target_section": "",
+  "target_genre": "",
+  "custom_note": "",
+  "english_template": "Make the bass punchier and slightly tighten the snare drum transient.",
+  "zh_description": "讓貝斯更有彈性，並把小鼓顆粒收得更俐落。"
+}

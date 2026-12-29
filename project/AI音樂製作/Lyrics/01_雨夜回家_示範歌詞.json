@@ -1,0 +1,33 @@
+{
+  "name": "01_雨夜回家_示範歌詞",
+  "category": "Lyrics",
+  "language": "繁體中文 (Traditional Chinese)",
+  "description": "對應範本 06「溫暖獨立流行搖滾」的完整歌曲段落範例。",
+  "sections": [
+    {
+      "tag": "[Intro]",
+      "note": "quiet solo piano, gentle rain ambience",
+      "text": "（輕柔鋼琴與雨聲前奏）"
+    },
+    {
+      "tag": "[Verse 1]",
+      "note": "intimate male vocal, soft acoustic backing",
+      "text": "關掉螢幕最後一道光\n凌晨兩點的城市微涼\n數據在腦海安靜下來\n傘下的街道倒映著霓虹光"
+    },
+    {
+      "tag": "[Chorus]",
+      "note": "uplifting anthemic chorus, full drums and harmonies",
+      "text": "走過長夜 總會看見天亮\n每一個微小的光點都值得收藏\n就算雨水打濕了肩膀\n心裡還留著溫暖的方向"
+    },
+    {
+      "tag": "[Bridge]",
+      "note": "gentle guitar arpeggio, reflective tone",
+      "text": "慢慢校準世界的色彩\n把今天的疲憊交給未來"
+    },
+    {
+      "tag": "[Outro]",
+      "note": "warm fading piano and guitar",
+      "text": "回到熟悉的家門\n雨停了 明天再出發"
+    }
+  ]
+}

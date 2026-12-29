@@ -1,0 +1,17 @@
+{
+  "name": "02_指定時間區間編曲",
+  "category": "Remix",
+  "preset_type": "time_range",
+  "description": "僅針對特定秒數段落拿掉鼓組或加入獨奏樂器。",
+  "from_vocal": "",
+  "to_vocal": "",
+  "from_instrument": "drums",
+  "to_instrument": "solo cello",
+  "start_time": "1:15",
+  "end_time": "1:45",
+  "target_section": "bridge",
+  "target_genre": "",
+  "custom_note": "Keep the rest of the track locked.",
+  "english_template": "In the bridge from 1:15 to 1:45, strip back the drums and add a solo cello. Keep the rest of the track locked.",
+  "zh_description": "在 1:15～1:45 的橋段拿掉鼓組並加入大提琴獨奏，其餘保持不變。"
+}
