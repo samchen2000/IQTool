@@ -1,6 +1,6 @@
 # Google 個人全能工作台 (Google Workspace All-in-One Dashboard)
 
-![Status](https://img.shields.io/badge/status-v0.2.4-blue)
+![Status](https://img.shields.io/badge/status-v0.3.0-blue)
 ![Stack](https://img.shields.io/badge/stack-React%20%2B%20TypeScript%20%2B%20Tailwind%20CSS-38bdf8)
 ![Architecture](https://img.shields.io/badge/architecture-Pure%20Frontend%20SPA-22c55e)
 
@@ -118,9 +118,20 @@ npm install
 
 ## 啟動與執行指令
 
+### Windows 一鍵啟動（推薦）
+直接雙擊專案根目錄的 **[start_dashboard.bat](./start_dashboard.bat)**，系統會自動完成：
+1. 首次檢查並安裝 `node_modules`（若尚未安裝）
+2. 於背景視窗啟動 Python Google News RSS 代理伺服器（`http://127.0.0.1:5178`）
+3. 啟動前端 Vite 伺服器（`http://localhost:5173`）並自動開啟瀏覽器
+
+### 手動指令啟動
 ```bash
 # 開發模式啟動（預設 http://localhost:5173）
 npm run dev
+
+# 啟動 Python Google News RSS 代理伺服器（預設 http://127.0.0.1:5178，供即時新聞卡片使用）
+npm run news-server
+# 或直接執行：python server/news_rss_server.py
 
 # TypeScript 型別檢查與正式打包
 npm run build
@@ -147,6 +158,7 @@ npm test
 
 | 日期 | 版本 | 變更摘要 |
 | --- | --- | --- |
+| 2026-12-30 | `v0.3.0` | 於「個人即時工作台」新增 **即時新聞 (Google News RSS + Python)** Bento 互動卡片：新增純標準庫 Python RSS 代理 `server/news_rss_server.py`、設定 Vite `/api/news` Proxy、建立 `newsApi.ts` 與 `NewsCard.tsx`（支援 5 大主題切換、關鍵字搜尋與 Demo Mode）並註冊至 `widgetRegistry.ts`。 |
 | 2026-12-30 | `v0.2.4` | 新增使用者操作手冊 `USER_MANUAL.md`，涵蓋快速啟動、介面總覽、Google 登入、四大互動卡片、Widget 管理、自訂功能卡片（含 `images/` 圖片選擇與 JSON 備份）與 FAQ。 |
 | 2026-12-30 | `v0.2.3` | 新增 `src/data/imageRegistry.ts` 自動掃描 `images/` 所有圖片；將 28 張內建服務卡片嵌入對應圖片（位於功能細項說明列右側佔 `1/4` 寬度），並於「新增／編輯自訂功能卡片」彈窗加入可視化圖片選擇器。 |
 | 2026-12-30 | `v0.2.2` | 於 `README.md` 補充完整的 **Google Cloud API Key**（含網站 HTTP Referrer 與 API 限制設定）與 **Gemini API Key** 申請步驟。 |

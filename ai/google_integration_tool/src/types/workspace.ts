@@ -54,6 +54,16 @@ export interface DriveFileItem {
   webViewLink: string;
 }
 
+export type NewsTopicId = "HEADLINES" | "TECHNOLOGY" | "BUSINESS" | "WORLD" | "SCIENCE";
+
+export interface NewsItem {
+  id: string;
+  title: string;
+  source: string;
+  link: string;
+  publishedAt: string;
+}
+
 export type ApiErrorCode =
   | "AUTH_EXPIRED"
   | "PERMISSION_DENIED"

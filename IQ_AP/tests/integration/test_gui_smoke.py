@@ -8,8 +8,9 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication
-from tests.fixtures.synthetic import make_colorchecker_chart
+from tests.fixtures.synthetic import make_colorchecker_chart, make_slanted_edge
 
+from iq_ap.core.roi import RectROI
 from iq_ap.io.image_saver import save_image
 from iq_ap.ui.main_window import MainWindow
 
@@ -92,6 +93,40 @@ def test_main_window_end_to_end_smoke(tmp_path: Path) -> None:
     for unit in ("cy/px", "LW/PH", "lp/mm"):
         win.metrics_panel.combo_sfr_unit.setCurrentText(unit)
         app.processEvents()
+
+    # Exercise Multi-SFR (1..10 boxes, checkboxes, and multi-curve table)
+    edge_img = make_slanted_edge(240, 240, angle_deg=5.0, blur_sigma=0.9)
+    edge_path = tmp_path / "edge.png"
+    save_image(edge_img, edge_path)
+    win.controller.load_image(edge_path)
+    win.controller.tasks.wait_for_done(5000)
+    app.processEvents()
+
+    win.controller.set_roi_mode("sfr")
+    assert win.metrics_panel.spin_sfr_count.value() == 1
+    win.metrics_panel.spin_sfr_count.setValue(3)
+    app.processEvents()
+    assert win.spin_toolbar_sfr_count.value() == 3
+    assert win.controller.state.sfr_roi is not None
+    assert win.controller.state.sfr_roi.count == 3
+    assert len(win.viewer.roi_manager._sfr_boxes) == 3
+    assert all(len(h) == 4 for h in win.viewer.roi_manager._sfr_handles.values())
+
+    win.controller.state.sfr_roi.update_box(1, RectROI(60, 20, 120, 80))
+    win.controller.state.sfr_roi.update_box(2, RectROI(60, 130, 120, 80))
+    win.controller.compute_metrics_async(["mtf_sfr"])
+    win.controller.tasks.wait_for_done(5000)
+    app.processEvents()
+
+    assert win.metrics_panel.sfr_table.rowCount() == 3
+    assert win.metrics_panel._sfr_curves[1].isVisible() is True
+    assert win.metrics_panel._sfr_curves[2].isVisible() is True
+    win.metrics_panel.sfr_curve_checkboxes[1].setChecked(False)
+    app.processEvents()
+    assert win.metrics_panel._sfr_curves[1].isVisible() is False
+    win.metrics_panel.sfr_curve_checkboxes[1].setChecked(True)
+    app.processEvents()
+    assert win.metrics_panel._sfr_curves[1].isVisible() is True
 
     # Exercise live UVC frame ingestion -> Pipeline -> IQ Metrics -> Capture to .bmp/.jpg/.tiff
     for _ in range(5):

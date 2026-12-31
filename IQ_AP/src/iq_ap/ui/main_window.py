@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QSlider,
+    QSpinBox,
     QSplitter,
     QToolBar,
     QVBoxLayout,
@@ -182,6 +183,17 @@ class MainWindow(QMainWindow):
         self.combo_roi.currentIndexChanged.connect(self._on_roi_combo_changed)
         tb.addWidget(self.combo_roi)
 
+        self.lbl_toolbar_sfr_count = QLabel(" 框數：")
+        self._act_sfr_count_lbl = tb.addWidget(self.lbl_toolbar_sfr_count)
+        self.spin_toolbar_sfr_count = QSpinBox()
+        self.spin_toolbar_sfr_count.setRange(1, 10)
+        self.spin_toolbar_sfr_count.setValue(1)
+        self.spin_toolbar_sfr_count.setToolTip("設定 MTF (SFR) 斜邊四角框數量 (1~10)")
+        self.spin_toolbar_sfr_count.valueChanged.connect(self._on_sfr_count_changed)
+        self._act_sfr_count_spin = tb.addWidget(self.spin_toolbar_sfr_count)
+        self._act_sfr_count_lbl.setVisible(False)
+        self._act_sfr_count_spin.setVisible(False)
+
         # Second Toolbar: UVC Camera & Capture
         self.addToolBarBreak()
         cam_tb = QToolBar("UVC Camera 工具列", self)
@@ -279,6 +291,7 @@ class MainWindow(QMainWindow):
             )
         )
         self.viewer.rect_roi_changed.connect(self._on_viewer_rect_changed)
+        self.viewer.sfr_roi_changed.connect(ctrl.update_sfr_roi)
         self.viewer.colorchecker_roi_changed.connect(self._on_viewer_cc_changed)
         self.viewer.colorchecker_patch_selected.connect(
             lambda pid: self.metrics_panel.sync_colorchecker_roi(
@@ -311,6 +324,7 @@ class MainWindow(QMainWindow):
         )
         self.metrics_panel.snr_reset_overrides_requested.connect(self._on_snr_reset_overrides)
         self.metrics_panel.distortion_chart_type_changed.connect(ctrl.set_distortion_chart_type)
+        self.metrics_panel.sfr_count_changed.connect(self._on_sfr_count_changed)
 
         # Folder list click
         self.folder_list.currentRowChanged.connect(self._on_folder_item_selected)
@@ -460,7 +474,20 @@ class MainWindow(QMainWindow):
         mode = modes[idx] if 0 <= idx < len(modes) else "none"
         self.controller.set_roi_mode(mode)
 
+    def _on_sfr_count_changed(self, count: int) -> None:
+        n = max(1, min(10, int(count)))
+        if self.spin_toolbar_sfr_count.value() != n:
+            self.spin_toolbar_sfr_count.blockSignals(True)
+            self.spin_toolbar_sfr_count.setValue(n)
+            self.spin_toolbar_sfr_count.blockSignals(False)
+        self.metrics_panel.sync_sfr_count(n)
+        self.controller.set_sfr_roi_count(n)
+
     def _refresh_roi_overlay(self, mode: str) -> None:
+        is_sfr = mode == "sfr"
+        self._act_sfr_count_lbl.setVisible(is_sfr)
+        self._act_sfr_count_spin.setVisible(is_sfr)
+
         st = self.controller.state
         if st.source_image is None or mode == "none":
             self.viewer.clear_rois()
@@ -468,9 +495,7 @@ class MainWindow(QMainWindow):
         if mode == "rect" and st.rect_roi is not None:
             self.viewer.show_rect_roi(st.rect_roi, label="General ROI", color=QColor(0, 220, 255))
         elif mode == "sfr" and st.sfr_roi is not None:
-            self.viewer.show_rect_roi(
-                st.sfr_roi, label="MTF (SFR) Edge ROI", color=QColor(255, 110, 180)
-            )
+            self.viewer.show_multi_sfr_roi(st.sfr_roi)
         elif mode == "colorchecker" and st.colorchecker_roi is not None:
             self.viewer.show_colorchecker_roi(st.colorchecker_roi)
             self.metrics_panel.sync_colorchecker_roi(st.colorchecker_roi)
@@ -485,10 +510,7 @@ class MainWindow(QMainWindow):
             self.viewer.show_distortion_roi(st.distortion_roi)
 
     def _on_viewer_rect_changed(self, roi: RectROI) -> None:
-        if self.controller.state.roi_mode == "sfr":
-            self.controller.update_sfr_roi(roi)
-        else:
-            self.controller.update_rect_roi(roi)
+        self.controller.update_rect_roi(roi)
 
     def _on_viewer_cc_changed(self, cc_roi: ColorCheckerROI) -> None:
         self.controller.update_colorchecker_roi(cc_roi)

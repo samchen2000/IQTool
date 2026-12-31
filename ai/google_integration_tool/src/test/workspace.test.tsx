@@ -41,12 +41,13 @@ describe("核心規格與安全防護驗證", () => {
     expect(decodeBase64UrlUtf8(encoded)).toBe("測試信件");
   });
 
-  it("WidgetRegistry 預設註冊 4 大 Bento 互動卡片", () => {
+  it("WidgetRegistry 預設註冊 5 大 Bento 互動卡片（含即時新聞）", () => {
     expect(WIDGET_REGISTRY.map((w) => w.id)).toEqual([
       "calendar",
       "gmail",
       "drive",
       "notes_ai",
+      "google_news",
     ]);
   });
 });
@@ -56,12 +57,13 @@ describe("Google 個人全能工作台 UI 與新增卡片互動測試", () => {
     localStorage.clear();
   });
 
-  it("預設啟用 Demo Mode 並渲染 4 大 Bento 卡片與服務目錄", () => {
+  it("預設啟用 Demo Mode 並渲染 5 大 Bento 卡片（含即時新聞）與服務目錄", () => {
     render(<App />);
     expect(screen.getByText("今日與未來 3 天行程")).toBeInTheDocument();
     expect(screen.getByText("重要收件匣 (最新 5 封)")).toBeInTheDocument();
     expect(screen.getByText("最近檔案與搜尋")).toBeInTheDocument();
     expect(screen.getByText("快速筆記與 AI 摘要")).toBeInTheDocument();
+    expect(screen.getByText("即時新聞 (Google News RSS)")).toBeInTheDocument();
     expect(screen.getByText("Google 生態系與自訂功能卡片")).toBeInTheDocument();
   });
 

@@ -13,7 +13,14 @@ from PySide6.QtWidgets import (
 )
 
 from iq_ap.core.image_buffer import ImageBuffer
-from iq_ap.core.roi import SNRROI, ColorCheckerROI, DistortionROI, RectROI, UniformityROI
+from iq_ap.core.roi import (
+    SNRROI,
+    ColorCheckerROI,
+    DistortionROI,
+    MultiSFRROI,
+    RectROI,
+    UniformityROI,
+)
 from iq_ap.ui.roi_overlay import ROIOverlayManager
 
 
@@ -30,6 +37,7 @@ class ImageViewer(QGraphicsView):
 
     pixel_hovered = Signal(int, int, int, int, int)  # x, y, R, G, B
     rect_roi_changed = Signal(object)  # RectROI
+    sfr_roi_changed = Signal(object)  # MultiSFRROI
     colorchecker_roi_changed = Signal(object)  # ColorCheckerROI
     colorchecker_patch_selected = Signal(int)  # patch_id 1..24
     uniformity_roi_changed = Signal(object)  # UniformityROI
@@ -74,6 +82,7 @@ class ImageViewer(QGraphicsView):
             on_snr_changed=lambda s: self.snr_roi_changed.emit(s),
             on_snr_patch_selected=lambda pid: self.snr_patch_selected.emit(pid),
             on_distortion_changed=lambda d: self.distortion_roi_changed.emit(d),
+            on_sfr_changed=lambda m: self.sfr_roi_changed.emit(m),
         )
 
     def set_images(
@@ -145,6 +154,9 @@ class ImageViewer(QGraphicsView):
         self, roi: RectROI, *, label: str = "ROI", color: QColor | None = None
     ) -> None:
         self.roi_manager.show_rect_roi(roi, label=label, color=color)
+
+    def show_multi_sfr_roi(self, multi_sfr: MultiSFRROI) -> None:
+        self.roi_manager.show_multi_sfr_roi(multi_sfr)
 
     def show_colorchecker_roi(self, cc_roi: ColorCheckerROI, selected_patch_id: int = 1) -> None:
         self.roi_manager.show_colorchecker_roi(cc_roi, selected_patch_id=selected_patch_id)

@@ -464,3 +464,82 @@ class DistortionROI:
 
         self.rect = RectROI(nx, ny, new_w, new_h)
         return self.rect
+
+
+SFR_ROI_COLORS: tuple[str, ...] = (
+    "#ff6eb4",
+    "#00e5ff",
+    "#50fa7b",
+    "#ffb86c",
+    "#bd93f9",
+    "#f1fa8c",
+    "#ff5555",
+    "#2de2e6",
+    "#ff92d0",
+    "#8be9fd",
+)
+
+
+@dataclass
+class SFRBoxROI:
+    """Single numbered slanted-edge ROI box for MTF (SFR) analysis."""
+
+    roi_id: int  # 1..10
+    rect: RectROI
+
+
+@dataclass
+class MultiSFRROI:
+    """Collection of 1..10 numbered MTF (SFR) slanted-edge rectangular ROIs."""
+
+    boxes: list[SFRBoxROI] = field(default_factory=list)
+
+    @staticmethod
+    def _default_rect_for_index(idx: int, img_w: int, img_h: int) -> RectROI:
+        """Generate a default non-overlapping box position for 0-based index `idx` (0..9)."""
+        if idx == 0:
+            return RectROI(img_w * 0.35, img_h * 0.35, max(16.0, img_w * 0.30), max(16.0, img_h * 0.30))
+
+        # Place additional boxes in a clean 5x2 grid across the image
+        bw = max(16.0, img_w * 0.14)
+        bh = max(16.0, img_h * 0.18)
+        col = (idx - 1) % 5
+        row = (idx - 1) // 5
+        x_frac = 0.06 + col * 0.185
+        y_frac = 0.08 if row == 0 else 0.72
+        x = float(np.clip(img_w * x_frac, 0.0, max(0.0, img_w - bw)))
+        y = float(np.clip(img_h * y_frac, 0.0, max(0.0, img_h - bh)))
+        return RectROI(x, y, bw, bh)
+
+    @classmethod
+    def from_image_bounds(cls, img_w: int, img_h: int, count: int = 1) -> MultiSFRROI:
+        """Create a MultiSFRROI with `count` (1..10) numbered slanted-edge boxes."""
+        n = max(1, min(10, int(count)))
+        boxes = [
+            SFRBoxROI(roi_id=i + 1, rect=cls._default_rect_for_index(i, img_w, img_h))
+            for i in range(n)
+        ]
+        return cls(boxes=boxes)
+
+    @property
+    def count(self) -> int:
+        return len(self.boxes)
+
+    def set_count(self, count: int, img_w: int, img_h: int) -> list[SFRBoxROI]:
+        """Resize box list to `count` (1..10), preserving existing user-adjusted boxes."""
+        n = max(1, min(10, int(count)))
+        if len(self.boxes) > n:
+            self.boxes = self.boxes[:n]
+        else:
+            for i in range(len(self.boxes), n):
+                self.boxes.append(
+                    SFRBoxROI(roi_id=i + 1, rect=self._default_rect_for_index(i, img_w, img_h))
+                )
+        return self.boxes
+
+    def update_box(self, roi_id: int, rect: RectROI) -> None:
+        """Update the geometry of box `roi_id` (1..10)."""
+        for box in self.boxes:
+            if box.roi_id == roi_id:
+                box.rect = RectROI(rect.x, rect.y, rect.width, rect.height)
+                return

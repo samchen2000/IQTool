@@ -17,6 +17,7 @@ from iq_ap.core.roi import (
     ColorCheckerROI,
     DistortionChartType,
     DistortionROI,
+    MultiSFRROI,
     RectROI,
     UniformityROI,
 )
@@ -56,7 +57,8 @@ class AppState:
 
     roi_mode: ROIMode = "none"
     rect_roi: RectROI | None = None
-    sfr_roi: RectROI | None = None
+    sfr_roi: MultiSFRROI | None = None
+    sfr_roi_count: int = 1
     colorchecker_roi: ColorCheckerROI | None = None
     uniformity_roi: UniformityROI = field(default_factory=UniformityROI)
     snr_roi: SNRROI | None = None
@@ -94,7 +96,7 @@ class AppState:
     def reset_rois_for_image(self, image: ImageBuffer) -> None:
         w, h = image.width, image.height
         self.rect_roi = RectROI(w * 0.25, h * 0.25, w * 0.5, h * 0.5)
-        self.sfr_roi = RectROI(w * 0.35, h * 0.35, w * 0.3, h * 0.3)
+        self.sfr_roi = MultiSFRROI.from_image_bounds(w, h, count=self.sfr_roi_count)
         self.colorchecker_roi = ColorCheckerROI.from_image_bounds(w, h)
         self.uniformity_roi = UniformityROI(box_ratio=1.0 / 6.0, margin_ratio=0.05)
         self.snr_roi = SNRROI.from_image_bounds(w, h)

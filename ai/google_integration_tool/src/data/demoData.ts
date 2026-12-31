@@ -6,6 +6,8 @@ import type {
   DriveFileItem,
   GmailMessageItem,
   GoogleUserProfile,
+  NewsItem,
+  NewsTopicId,
 } from "../types/workspace";
 
 export const DEMO_USER_PROFILE: GoogleUserProfile = {
@@ -156,6 +158,92 @@ export const DEMO_DRIVE_FILES: DriveFileItem[] = [
     webViewLink: "https://docs.google.com/spreadsheets/",
   },
 ];
+
+export function getDemoNewsItems(topic: NewsTopicId, query = ""): NewsItem[] {
+  const catalog: Record<NewsTopicId, NewsItem[]> = {
+    HEADLINES: [
+      {
+        id: "demo-news-1",
+        title: "Google 推出新一代多模態 AI 工作流，整合 Workspace 與開發者工具",
+        source: "科技新報",
+        link: "https://news.google.com/",
+        publishedAt: "今日 10:30",
+      },
+      {
+        id: "demo-news-2",
+        title: "全球半導體與邊緣 AI 影像晶片需求持續升溫，ISP 自動調校受矚目",
+        source: "數位時代",
+        link: "https://news.google.com/",
+        publishedAt: "今日 09:45",
+      },
+      {
+        id: "demo-news-3",
+        title: "2026 雲端生產力趨勢報告：個人化 AI 工作台提升跨服務整合效率",
+        source: "iThome",
+        link: "https://news.google.com/",
+        publishedAt: "今日 08:50",
+      },
+      {
+        id: "demo-news-4",
+        title: "開源前端生態系持續演進，Vite 與 TypeScript 成為現代 SPA 首選",
+        source: "TechNews",
+        link: "https://news.google.com/",
+        publishedAt: "昨日 21:15",
+      },
+    ],
+    TECHNOLOGY: [
+      {
+        id: "demo-tech-1",
+        title: "Gemini API 更新支援更低延遲的結構化摘要與多工具串接",
+        source: "Google Developers Blog",
+        link: "https://news.google.com/",
+        publishedAt: "今日 11:00",
+      },
+      {
+        id: "demo-tech-2",
+        title: "新一代高動態範圍 CMOS 感測器導入智慧型手機與車載鏡頭",
+        source: "電子工程專輯",
+        link: "https://news.google.com/",
+        publishedAt: "今日 09:10",
+      },
+    ],
+    BUSINESS: [
+      {
+        id: "demo-biz-1",
+        title: "AI 基礎建設投資帶動亞洲供應鏈營收創同期新高",
+        source: "經濟日報",
+        link: "https://news.google.com/",
+        publishedAt: "今日 10:05",
+      },
+    ],
+    WORLD: [
+      {
+        id: "demo-world-1",
+        title: "國際科技峰會聚焦負責任 AI 與跨國資料隱私標準",
+        source: "中央社",
+        link: "https://news.google.com/",
+        publishedAt: "今日 08:20",
+      },
+    ],
+    SCIENCE: [
+      {
+        id: "demo-sci-1",
+        title: "光學超穎透鏡研究新突破：大幅縮減輕量化相機模組厚度",
+        source: "泛科學",
+        link: "https://news.google.com/",
+        publishedAt: "昨日 19:40",
+      },
+    ],
+  };
+
+  const base = catalog[topic] ?? catalog.HEADLINES;
+  const q = query.trim().toLowerCase();
+  if (!q) return base;
+  return base.filter(
+    (item) =>
+      item.title.toLowerCase().includes(q) || item.source.toLowerCase().includes(q)
+  );
+}
 
 export function buildDemoAiSummary(
   events: CalendarEventItem[],

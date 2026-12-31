@@ -9,9 +9,11 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
+    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
@@ -28,7 +30,7 @@ from PySide6.QtWidgets import (
 from iq_ap.core.metrics.base import MetricResult
 from iq_ap.core.metrics.distortion import CHART_TYPE_LABELS
 from iq_ap.core.metrics.mtf_sfr import FrequencyUnit, convert_sfr_frequency
-from iq_ap.core.roi import SNRROI, ColorCheckerROI, PatchROI, UniformityROI
+from iq_ap.core.roi import SFR_ROI_COLORS, SNRROI, ColorCheckerROI, PatchROI, UniformityROI
 
 pg.setConfigOptions(antialias=True)
 
@@ -46,15 +48,18 @@ class MetricsPanel(QWidget):
     snr_patch_selected = Signal(int)  # patch_id 19..24
     snr_reset_overrides_requested = Signal()
     distortion_chart_type_changed = Signal(str)  # "checkerboard" | "dot_grid" | "grid"
+    sfr_count_changed = Signal(int)  # 1..10
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._last_sfr_result: MetricResult | None = None
+        self._sfr_active_ids: set[int] = set()
         self._cc_roi: ColorCheckerROI | None = None
         self._snr_roi: SNRROI | None = None
         self._suppress_cc = False
         self._suppress_uni = False
         self._suppress_snr = False
+        self._suppress_sfr_count = False
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
@@ -185,6 +190,16 @@ class MetricsPanel(QWidget):
         tab = QWidget()
         v = QVBoxLayout(tab)
 
+        count_row = QHBoxLayout()
+        count_row.addWidget(QLabel("斜邊框數量 (1~10)："))
+        self.spin_sfr_count = QSpinBox()
+        self.spin_sfr_count.setRange(1, 10)
+        self.spin_sfr_count.setValue(1)
+        self.spin_sfr_count.valueChanged.connect(self._on_sfr_count_spin_changed)
+        count_row.addWidget(self.spin_sfr_count)
+        count_row.addStretch(1)
+        v.addLayout(count_row)
+
         unit_row = QHBoxLayout()
         unit_row.addWidget(QLabel("頻率單位："))
         self.combo_sfr_unit = QComboBox()
@@ -209,10 +224,38 @@ class MetricsPanel(QWidget):
         self.sfr_plot.setLabel("left", "MTF (Normalized)")
         self.sfr_plot.setLabel("bottom", "Spatial Frequency (cy/px)")
         self.sfr_plot.setYRange(0.0, 1.1)
-        self._sfr_curve = self.sfr_plot.plot(pen=pg.mkPen("#00e5ff", width=2.0))
+        self._sfr_legend = self.sfr_plot.addLegend(offset=(10, 10))
+        self._sfr_curves: dict[int, pg.PlotDataItem] = {}
+        for rid in range(1, 11):
+            color = SFR_ROI_COLORS[(rid - 1) % len(SFR_ROI_COLORS)]
+            curve = self.sfr_plot.plot(
+                pen=pg.mkPen(color, width=2.0),
+            )
+            curve.setVisible(False)
+            self._sfr_curves[rid] = curve
+        self._sfr_curve = self._sfr_curves[1]
         v.addWidget(self.sfr_plot)
 
-        sfr_box = QGroupBox("MTF 關鍵數值 (MTF50 / MTF30 / MTF20)")
+        cb_box = QGroupBox("曲線顯示勾選")
+        cb_grid = QGridLayout(cb_box)
+        cb_grid.setContentsMargins(6, 4, 6, 4)
+        cb_grid.setHorizontalSpacing(8)
+        cb_grid.setVerticalSpacing(4)
+        self.sfr_curve_checkboxes: dict[int, QCheckBox] = {}
+        for rid in range(1, 11):
+            color = SFR_ROI_COLORS[(rid - 1) % len(SFR_ROI_COLORS)]
+            cb = QCheckBox(f"#{rid}")
+            cb.setChecked(True)
+            cb.setStyleSheet(f"color: {color}; font-weight: bold;")
+            cb.toggled.connect(self._apply_sfr_curve_visibility)
+            cb.setVisible(rid <= 1)
+            row = (rid - 1) // 5
+            col = (rid - 1) % 5
+            cb_grid.addWidget(cb, row, col)
+            self.sfr_curve_checkboxes[rid] = cb
+        v.addWidget(cb_box)
+
+        sfr_box = QGroupBox("MTF 摘要（首個有效框）")
         form = QFormLayout(sfr_box)
         self.lbl_mtf50 = QLabel("—")
         self.lbl_mtf30 = QLabel("—")
@@ -225,7 +268,13 @@ class MetricsPanel(QWidget):
         form.addRow("MTF @ Nyquist：", self.lbl_mtf_nyq)
         form.addRow("斜邊角度 (deg)：", self.lbl_edge_angle)
         v.addWidget(sfr_box)
-        v.addStretch(1)
+
+        self.sfr_table = QTableWidget(0, 6)
+        self.sfr_table.setHorizontalHeaderLabels(
+            ["編號", "MTF50", "MTF30", "MTF20", "Nyquist", "角度"]
+        )
+        self.sfr_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        v.addWidget(self.sfr_table, stretch=1)
 
         self.tabs.addTab(tab, "MTF (SFR)")
 
@@ -451,6 +500,35 @@ class MetricsPanel(QWidget):
         chart_type = self.combo_dist_chart.itemData(index)
         if isinstance(chart_type, str):
             self.distortion_chart_type_changed.emit(chart_type)
+
+    def _on_sfr_count_spin_changed(self, value: int) -> None:
+        self._update_sfr_checkbox_visibility(value)
+        if not self._suppress_sfr_count:
+            self.sfr_count_changed.emit(int(value))
+
+    def sync_sfr_count(self, count: int) -> None:
+        """Update MTF (SFR) ROI count spinbox and checkboxes without emitting a signal."""
+        n = max(1, min(10, int(count)))
+        self._suppress_sfr_count = True
+        self.spin_sfr_count.setValue(n)
+        self._suppress_sfr_count = False
+        self._update_sfr_checkbox_visibility(n)
+
+    def _update_sfr_checkbox_visibility(self, count: int) -> None:
+        n = max(1, min(10, int(count)))
+        for rid, cb in self.sfr_curve_checkboxes.items():
+            cb.setVisible(rid <= n)
+        self._apply_sfr_curve_visibility()
+
+    def _apply_sfr_curve_visibility(self) -> None:
+        n = self.spin_sfr_count.value()
+        self._sfr_legend.clear()
+        for rid, curve in self._sfr_curves.items():
+            cb = self.sfr_curve_checkboxes[rid]
+            show = rid <= n and rid in self._sfr_active_ids and cb.isChecked()
+            curve.setVisible(show)
+            if show:
+                self._sfr_legend.addItem(curve, f"#{rid}")
 
     # ---- Public Update Methods ----
     def update_histogram(self, hist: dict[str, Any]) -> None:
@@ -694,22 +772,49 @@ class MetricsPanel(QWidget):
             self.lbl_mtf20.setText("—")
             self.lbl_mtf_nyq.setText("—")
             self.lbl_edge_angle.setText("—")
-            self._sfr_curve.setData([], [])
+            self._sfr_active_ids.clear()
+            for curve in self._sfr_curves.values():
+                curve.setData([], [])
+                curve.setVisible(False)
+            self.sfr_table.setRowCount(0)
             return
 
         unit: FrequencyUnit = self.combo_sfr_unit.currentText()  # type: ignore[assignment]
         img_h = int(res.metadata.get("image_height", 1080))
         pitch_um = float(self.spin_pixel_pitch.value())
-
-        freqs_raw, mtf_vals = res.curves.get("sfr", ([], []))
-        freqs_conv = convert_sfr_frequency(
-            np.asarray(freqs_raw, dtype=np.float64),
-            unit,
-            image_height=img_h,
-            pixel_pitch_um=pitch_um,
-        )
-        self._sfr_curve.setData(freqs_conv, mtf_vals)
         self.sfr_plot.setLabel("bottom", f"Spatial Frequency ({unit})")
+
+        # Populate curves for all computed ROIs (#1..#10)
+        self._sfr_active_ids.clear()
+        found_numbered = False
+        for rid in range(1, 11):
+            key = f"sfr_{rid}"
+            if key in res.curves:
+                found_numbered = True
+                freqs_raw, mtf_vals = res.curves[key]
+                freqs_conv = convert_sfr_frequency(
+                    np.asarray(freqs_raw, dtype=np.float64),
+                    unit,
+                    image_height=img_h,
+                    pixel_pitch_um=pitch_um,
+                )
+                self._sfr_curves[rid].setData(freqs_conv, mtf_vals)
+                self._sfr_active_ids.add(rid)
+            else:
+                self._sfr_curves[rid].setData([], [])
+
+        if not found_numbered and "sfr" in res.curves:
+            freqs_raw, mtf_vals = res.curves["sfr"]
+            freqs_conv = convert_sfr_frequency(
+                np.asarray(freqs_raw, dtype=np.float64),
+                unit,
+                image_height=img_h,
+                pixel_pitch_um=pitch_um,
+            )
+            self._sfr_curves[1].setData(freqs_conv, mtf_vals)
+            self._sfr_active_ids.add(1)
+
+        self._apply_sfr_curve_visibility()
 
         s = res.summary
         m50 = convert_sfr_frequency(
@@ -750,3 +855,32 @@ class MetricsPanel(QWidget):
             self.lbl_mtf20.setText(f"{m20:{fmt}} {unit}  ({m20_lwph:.1f} LW/PH)")
         self.lbl_mtf_nyq.setText(f"{s['mtf_nyquist']:.4f}")
         self.lbl_edge_angle.setText(f"{s['edge_angle_deg']:.2f}°")
+
+        # Populate per-ROI MTF table
+        rows = res.tables.get("rois", [])
+        self.sfr_table.setRowCount(len(rows))
+        for r_idx, row in enumerate(rows):
+            rid = int(row["roi_id"])
+            err = str(row.get("error", ""))
+            if err:
+                vals = [f"#{rid}", "無法計算", "—", "—", "—", "—"]
+            else:
+                r50 = convert_sfr_frequency(
+                    float(row["mtf50_cy_px"]), unit, image_height=img_h, pixel_pitch_um=pitch_um
+                )
+                r30 = convert_sfr_frequency(
+                    float(row["mtf30_cy_px"]), unit, image_height=img_h, pixel_pitch_um=pitch_um
+                )
+                r20 = convert_sfr_frequency(
+                    float(row["mtf20_cy_px"]), unit, image_height=img_h, pixel_pitch_um=pitch_um
+                )
+                vals = [
+                    f"#{rid}",
+                    f"{r50:{fmt}}",
+                    f"{r30:{fmt}}",
+                    f"{r20:{fmt}}",
+                    f"{float(row['mtf_nyquist']):.4f}",
+                    f"{float(row['edge_angle_deg']):.2f}°",
+                ]
+            for c_idx, text in enumerate(vals):
+                self.sfr_table.setItem(r_idx, c_idx, QTableWidgetItem(text))

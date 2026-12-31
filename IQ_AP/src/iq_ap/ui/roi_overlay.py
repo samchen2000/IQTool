@@ -25,7 +25,16 @@ from PySide6.QtWidgets import (
     QGraphicsSimpleTextItem,
 )
 
-from iq_ap.core.roi import SNRROI, ColorCheckerROI, DistortionROI, PatchROI, RectROI, UniformityROI
+from iq_ap.core.roi import (
+    SFR_ROI_COLORS,
+    SNRROI,
+    ColorCheckerROI,
+    DistortionROI,
+    MultiSFRROI,
+    PatchROI,
+    RectROI,
+    UniformityROI,
+)
 
 
 def _create_red_hand_cursor() -> QCursor:
@@ -298,6 +307,7 @@ class ROIOverlayManager:
         on_snr_changed: Callable[[SNRROI], None] | None = None,
         on_snr_patch_selected: Callable[[int], None] | None = None,
         on_distortion_changed: Callable[[DistortionROI], None] | None = None,
+        on_sfr_changed: Callable[[MultiSFRROI], None] | None = None,
     ) -> None:
         self.scene = scene
         self._on_rect_changed = on_rect_changed
@@ -307,11 +317,16 @@ class ROIOverlayManager:
         self._on_snr_changed = on_snr_changed
         self._on_snr_patch_selected = on_snr_patch_selected
         self._on_distortion_changed = on_distortion_changed
+        self._on_sfr_changed = on_sfr_changed
 
         self._items: list[QGraphicsItem] = []
         self._rect_box: _DraggableRectBox | None = None
         self._rect_handles: list[_DraggableCornerHandle] = []
         self._active_rect: RectROI | None = None
+
+        self._multi_sfr: MultiSFRROI | None = None
+        self._sfr_boxes: dict[int, _DraggableRectBox] = {}
+        self._sfr_handles: dict[int, list[_DraggableCornerHandle]] = {}
 
         self._cc_roi: ColorCheckerROI | None = None
         self._cc_poly: QGraphicsPolygonItem | None = None
@@ -339,6 +354,9 @@ class ROIOverlayManager:
         self._rect_box = None
         self._rect_handles.clear()
         self._active_rect = None
+        self._multi_sfr = None
+        self._sfr_boxes.clear()
+        self._sfr_handles.clear()
         self._cc_roi = None
         self._cc_poly = None
         self._cc_handles.clear()
@@ -683,3 +701,106 @@ class ROIOverlayManager:
         self._sync_dist_handles(r)
         if self._on_distortion_changed is not None:
             self._on_distortion_changed(self._dist_roi)
+
+    def show_multi_sfr_roi(self, multi_sfr: MultiSFRROI) -> None:
+        """Display 1..10 numbered, color-coded, movable & stretchable MTF (SFR) boxes."""
+        self.clear()
+        self._multi_sfr = multi_sfr
+
+        font = QFont()
+        font.setPointSize(10)
+        font.setBold(True)
+
+        for box_data in multi_sfr.boxes:
+            rid = box_data.roi_id
+            r = box_data.rect
+            c = QColor(SFR_ROI_COLORS[(rid - 1) % len(SFR_ROI_COLORS)])
+
+            box = _DraggableRectBox(
+                r.x,
+                r.y,
+                r.width,
+                r.height,
+                c,
+                lambda nx, ny, _rid=rid: self._on_sfr_box_moved(_rid, nx, ny),
+            )
+            self.scene.addItem(box)
+            self._items.append(box)
+            self._sfr_boxes[rid] = box
+
+            txt = QGraphicsSimpleTextItem(f"#{rid}", box)
+            txt.setFont(font)
+            txt.setBrush(QBrush(c))
+            txt.setPos(4.0, 2.0)
+
+            pts = [
+                (r.x, r.y),
+                (r.x + r.width, r.y),
+                (r.x + r.width, r.y + r.height),
+                (r.x, r.y + r.height),
+            ]
+            handles: list[_DraggableCornerHandle] = []
+            for idx, (hx, hy) in enumerate(pts):
+                h = _DraggableCornerHandle(
+                    idx,
+                    hx,
+                    hy,
+                    lambda cidx, cx, cy, _rid=rid: self._on_sfr_handle_moved(_rid, cidx, cx, cy),
+                    radius=6.0,
+                    color=c,
+                )
+                self.scene.addItem(h)
+                self._items.append(h)
+                handles.append(h)
+            self._sfr_handles[rid] = handles
+
+    def _on_sfr_box_moved(self, roi_id: int, new_x: float, new_y: float) -> None:
+        if self._multi_sfr is None:
+            return
+        handles = self._sfr_handles.get(roi_id, [])
+        if len(handles) < 4:
+            return
+        target_box = next((b for b in self._multi_sfr.boxes if b.roi_id == roi_id), None)
+        if target_box is None:
+            return
+        w, h = target_box.rect.width, target_box.rect.height
+        self._multi_sfr.update_box(roi_id, RectROI(new_x, new_y, w, h))
+        pts = [
+            (new_x, new_y),
+            (new_x + w, new_y),
+            (new_x + w, new_y + h),
+            (new_x, new_y + h),
+        ]
+        for handle, (hx, hy) in zip(handles, pts, strict=True):
+            handle.set_position_silent(hx, hy)
+        if self._on_sfr_changed is not None:
+            self._on_sfr_changed(self._multi_sfr)
+
+    def _on_sfr_handle_moved(self, roi_id: int, index: int, x: float, y: float) -> None:
+        if self._multi_sfr is None:
+            return
+        box = self._sfr_boxes.get(roi_id)
+        handles = self._sfr_handles.get(roi_id, [])
+        if box is None or len(handles) < 4:
+            return
+        opposite_idx = (index + 2) % 4
+        opp = handles[opposite_idx].pos()
+        x0, x1 = min(x, float(opp.x())), max(x, float(opp.x()))
+        y0, y1 = min(y, float(opp.y())), max(y, float(opp.y()))
+        new_w = max(8.0, x1 - x0)
+        new_h = max(8.0, y1 - y0)
+
+        self._multi_sfr.update_box(roi_id, RectROI(x0, y0, new_w, new_h))
+        box.sync_geometry_silent(x0, y0, new_w, new_h)
+
+        pts = [
+            (x0, y0),
+            (x0 + new_w, y0),
+            (x0 + new_w, y0 + new_h),
+            (x0, y0 + new_h),
+        ]
+        for i, (handle, (hx, hy)) in enumerate(zip(handles, pts, strict=True)):
+            if i != index:
+                handle.set_position_silent(hx, hy)
+        if self._on_sfr_changed is not None:
+            self._on_sfr_changed(self._multi_sfr)

@@ -34,6 +34,7 @@ from iq_ap.core.roi import (
     ColorCheckerROI,
     DistortionChartType,
     DistortionROI,
+    MultiSFRROI,
     RectROI,
     UniformityROI,
 )
@@ -319,8 +320,21 @@ class AppController(QObject):
     def update_rect_roi(self, roi: RectROI) -> None:
         self.state.rect_roi = roi
 
-    def update_sfr_roi(self, roi: RectROI) -> None:
+    def update_sfr_roi(self, roi: MultiSFRROI) -> None:
         self.state.sfr_roi = roi
+
+    def set_sfr_roi_count(self, count: int) -> None:
+        """Set the number of MTF (SFR) slanted-edge ROI boxes (1..10)."""
+        n = max(1, min(10, int(count)))
+        self.state.sfr_roi_count = n
+        img = self.state.source_image
+        if img is not None:
+            if self.state.sfr_roi is None:
+                self.state.sfr_roi = MultiSFRROI.from_image_bounds(img.width, img.height, count=n)
+            else:
+                self.state.sfr_roi.set_count(n, img.width, img.height)
+        if self.state.roi_mode == "sfr":
+            self.roi_changed.emit("sfr")
 
     def update_colorchecker_roi(self, cc_roi: ColorCheckerROI) -> None:
         self.state.colorchecker_roi = cc_roi

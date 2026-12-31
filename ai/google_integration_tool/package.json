@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "news-server": "python server/news_rss_server.py",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run"

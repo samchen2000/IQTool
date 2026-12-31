@@ -6,6 +6,7 @@
 import { CalendarCard } from "../components/widgets/CalendarCard";
 import { DriveCard } from "../components/widgets/DriveCard";
 import { GmailCard } from "../components/widgets/GmailCard";
+import { NewsCard } from "../components/widgets/NewsCard";
 import { NotesAiCard } from "../components/widgets/NotesAiCard";
 import type { DashboardWidgetDefinition } from "../types/workspace";
 
@@ -48,6 +49,15 @@ export const WIDGET_REGISTRY: DashboardWidgetDefinition[] = [
     defaultColSpan: 1,
     defaultEnabled: true,
     component: NotesAiCard,
+  },
+  {
+    id: "google_news",
+    title: "即時新聞 (Google News RSS + Python)",
+    description: "透過本機 Python RSS 代理即時抓取 Google News 焦點／科技／財經／國際／科學新聞與關鍵字搜尋。",
+    iconName: "Newspaper",
+    defaultColSpan: 2,
+    defaultEnabled: true,
+    component: NewsCard,
   },
 ];
 

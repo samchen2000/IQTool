@@ -78,7 +78,7 @@
 - [ ] 即時資訊：RGB / Luminance 直方圖（Histogram）、游標位置 `(x, y)` 與像素 RGB 值
 - [ ] **測試分析專用 ROI 互動標定**：
   - **通用矩形 ROI**：供 PSNR / SSIM / Laplacian 局部量測
-  - **MTF (SFR) 斜邊 ROI**：可框選並調整黑白斜邊取樣框，疊繪偵測出的斜邊中心線
+  - **MTF (SFR) 多組斜邊 ROI**：支援設定 `1~10` 組（預設 `1`）編號（`#1`~`#10`）與顏色區分的四角框；每組皆可滑鼠拖曳移動，滑鼠移至可拉伸四角控制點時顯示紅色手型游標
   - **ColorChecker 24 色塊 ROI**：
     - 支援**手動拖拉四角點**自動對齊產生 24 個色塊取樣框
     - 支援**個別設定每一個色塊（Patch 1~24）的位置 `(x, y)` 與框選大小 `(w, h)`**（可直接在畫面上拖動／縮放單一色塊，或在右側面板輸入精確數值，亦提供一鍵重置回四角點對齊網格）
@@ -92,8 +92,8 @@
 4. **ColorChecker 分析**：
    - 針對手動四角點對齊（含單一色塊獨立微調後）的 24 個取樣區，計算各色塊與標準 24 色參考值之色差（$\Delta E_{00}$ / $\Delta C_{ab}$）、平均／最大色差、灰階白平衡誤差與飽和度偏差，並以表格與視覺化對比呈現
 5. **MTF (SFR)**：
-   - 依斜邊法（Slanted-Edge ISO 12233 基礎流程）計算 ESF → LSF → SFR
-   - 繪製 **SFR 曲線圖**，並**同時顯示 `MTF50`、`MTF30`、`MTF20`**（另可顯示 Nyquist 頻率處 MTF 值）
+   - 依斜邊法（Slanted-Edge ISO 12233 基礎流程）支援同時計算 `1~10` 組斜邊 ROI 的 ESF → LSF → SFR
+   - 於同一張 **SFR 曲線圖**以不同顏色繪製各編號曲線，曲線圖下方提供 `#1`~`#N` 複選框即時切換各曲線顯示／隱藏，並以明細表列出每組編號的 `MTF50`、`MTF30`、`MTF20`、`Nyquist` 與斜邊角度
    - 支援**空間頻率單位切換**：預設 **`cy/px`**（Cycles per Pixel），並可切換為 **`LW/PH`**（Line Widths per Picture Height）或 **`lp/mm`**（搭配可選 Pixel Pitch $\mu\text{m}$ 輸入）
 6. **Uniformity（均勻性）**：
    - 採用 **中心 + 四角（5 區：Center, Top-Left, Top-Right, Bottom-Left, Bottom-Right）** 取樣分區

@@ -26,7 +26,7 @@ from iq_ap.core.metrics import (
     compute_histogram,
     convert_sfr_frequency,
 )
-from iq_ap.core.roi import SNRROI, RectROI, UniformityROI
+from iq_ap.core.roi import SNRROI, MultiSFRROI, RectROI, UniformityROI
 
 
 def test_psnr_and_ssim_identical_and_degraded() -> None:
@@ -126,6 +126,38 @@ def test_mtf_sfr_sharp_vs_blur_thresholds_and_unit_conversion() -> None:
     assert np.isclose(convert_sfr_frequency(0.25, "cy/px"), 0.25)
     assert np.isclose(convert_sfr_frequency(0.25, "LW/PH", image_height=1000), 500.0)
     assert np.isclose(convert_sfr_frequency(0.25, "lp/mm", pixel_pitch_um=2.0), 125.0)
+
+
+def test_multi_sfr_roi_and_metric_compute() -> None:
+    edge_img = make_slanted_edge(240, 240, angle_deg=5.0, blur_sigma=0.9)
+
+    multi = MultiSFRROI.from_image_bounds(240, 240, count=1)
+    assert multi.count == 1
+    assert multi.boxes[0].roi_id == 1
+
+    # Resize up to 3, customize box #1 and #2 onto the edge, leave #3 in flat left region
+    multi.set_count(3, 240, 240)
+    assert [b.roi_id for b in multi.boxes] == [1, 2, 3]
+    multi.update_box(1, RectROI(60, 20, 120, 80))
+    multi.update_box(2, RectROI(60, 130, 120, 80))
+    multi.update_box(3, RectROI(2, 2, 30, 30))
+
+    # Expanding to 5 preserves customized boxes #1..#3, shrinking back to 3 keeps them
+    multi.set_count(5, 240, 240)
+    assert multi.count == 5
+    assert multi.boxes[0].rect.y == 20.0
+    multi.set_count(3, 240, 240)
+    assert multi.count == 3
+
+    res = MTFSFRMetric().compute(edge_img, roi=multi)
+    assert res.summary["roi_count"] == 3.0
+    assert "sfr_1" in res.curves and "sfr_2" in res.curves and "sfr" in res.curves
+    assert "sfr_3" not in res.curves
+    rows = res.tables["rois"]
+    assert len(rows) == 3
+    assert rows[0]["roi_id"] == 1 and rows[0]["error"] == "" and rows[0]["mtf50_cy_px"] > 0.05
+    assert rows[1]["roi_id"] == 2 and rows[1]["error"] == "" and rows[1]["mtf50_cy_px"] > 0.05
+    assert rows[2]["roi_id"] == 3 and rows[2]["error"] != ""
 
 
 def test_uniformity_5_zones_corner_and_min_to_center() -> None:
